@@ -1,14 +1,14 @@
 {
   "schema": "telemetry-viz-cell-pack/v1",
-  "result_schema": "docs/result-schema.md",
-  "result_schema_note": "Pack reverse-mapped from sealed cell + docs/result-schema.md; public pack uses SN labels only (no full disk paths).",
+  "result_schema": "result-schema",
+  "result_schema_note": "Pack reverse-mapped from a sealed cell; public pack uses SN labels only (no full disk paths, hosts, or result directories).",
   "playback_role": "cell1-shape-demo",
-  "source_cell": "2026-09-11-20.54-storage.dendrite-sut",
+  "source_cell": "stage1-single-full",
   "host": "sut",
   "suite": "storage",
   "mode": "full",
   "layout": "stage1-single-full",
-  "protocol": "B-derived-durations (docs/protocol-b-derived-durations.md)",
+  "protocol": "B-derived-durations",
   "protocol_label": "Protocol B stage1-single-full",
   "playback_badge": "CELL1 \u00b7 single \u00b7 provisional",
   "story_sealed": false,
@@ -90,7 +90,7 @@
       "platform.*"
     ],
     "hwmon_joined": false,
-    "sensor_schema": "docs/sensor-schema.md"
+    "sensor_schema": "sensor-schema"
   },
   "chapters": [
     {

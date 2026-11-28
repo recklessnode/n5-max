@@ -21,13 +21,21 @@
   var DATA = deepFreeze(JSON.parse(document.getElementById("n5-data").textContent));
   var CHARTS = {};
   var MAX_PICK = 4;
-  var PALETTE = ["#1FA6A0", "#E86A2B", "#7c5cd6", "#3b82f6"];
+  // Series colours are theme.css token names, resolved against the current light/dark theme.
+  var PALETTE = ["--chart-1", "--chart-3", "--chart-2", "--model-4"];
   var READ_ONLY_EVENTS = ["mousemove", "mouseout", "touchstart", "touchmove"]; // no click → nothing to toggle or edit
 
   function css(v, fb) {
     var s = getComputedStyle(document.documentElement).getPropertyValue(v).trim();
     return s || fb;
   }
+
+  // "--token" -> its current #rrggbb value; a literal colour passes through.
+  function col(c) {
+    return c && c.charAt(0) === "-" ? css(c, "#808080") : c;
+  }
+
+  var MONO = '"Intel One Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
   function fmt(v, unit) {
     if (v === null || v === undefined) return "not plotted";
@@ -64,8 +72,9 @@
       type: spec.log ? "logarithmic" : "linear",
       beginAtZero: !spec.log,
       title: { display: true, text: spec.unit, color: css("--muted", "#666") },
-      ticks: { color: css("--muted", "#666") },
-      grid: { color: css("--line", "#ddd") },
+      ticks: { color: css("--muted", "#666"), font: { family: MONO, size: 11 } },
+      grid: { color: css("--grid", "#ddd") },
+      border: { color: css("--border", "#ccc") },
     };
     if (spec.max) valAxis.max = spec.max;
     var catAxis = { ticks: { color: css("--ink-soft", "#333"), font: { size: 12 } }, grid: { display: false } };
@@ -79,11 +88,13 @@
       data: {
         labels: spec.labels.slice(),
         datasets: spec.series.map(function (s) {
+          var c = col(s.color);
           return {
             label: s.label,
             data: s.values.slice(),
-            backgroundColor: spec.type === "line" ? s.color : s.color + "cc",
-            borderColor: s.color,
+            backgroundColor: spec.type === "line" ? c : c + "e6",
+            borderColor: c,
+            borderRadius: spec.type === "line" ? 0 : 3,
             borderWidth: spec.type === "line" ? 2 : 0,
             pointRadius: 3,
             spanGaps: false,
@@ -132,7 +143,7 @@
     var mx = axisMax(r);
     var picks = pickedConfigs();
     var datasets = picks.map(function (c, i) {
-      var col = PALETTE[i % PALETTE.length];
+      var col = css(PALETTE[i % PALETTE.length], "#808080");
       return {
         label: c.label,
         data: scaled(c, mx),
@@ -309,12 +320,24 @@
     return { ok: fails.length === 0, fails: fails, checked: checked, plugins: plugins };
   }
 
+  // Re-read the tokens when the visitor flips Light/Dark, so charts follow the theme.
+  function rethemeOnToggle() {
+    if (!window.MutationObserver) return;
+    new MutationObserver(function () {
+      Chart.defaults.color = css("--muted", "#666");
+      Object.keys(CHARTS).forEach(function (id) { CHARTS[id].chart.destroy(); delete CHARTS[id]; });
+      DATA.charts.forEach(renderStatic);
+      if (ex.regime) drawExplorer();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+
   function main() {
     if (typeof Chart === "undefined") return;
-    Chart.defaults.font.family = 'Ubuntu, "Segoe UI", system-ui, sans-serif';
+    Chart.defaults.font.family = '"Ubuntu", "Segoe UI", system-ui, sans-serif';
     Chart.defaults.color = css("--muted", "#666");
     DATA.charts.forEach(renderStatic);
     buildExplorer();
+    rethemeOnToggle();
     if (/[?&]selftest\b/.test(location.search)) {
       var pre = document.createElement("pre");
       pre.id = "n5-selftest";

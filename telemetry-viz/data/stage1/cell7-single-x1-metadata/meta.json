@@ -1,15 +1,15 @@
 {
   "schema": "telemetry-viz-stage1-pack/v1",
-  "result_schema": "docs/result-schema.md",
-  "result_schema_note": "Pack reverse-mapped from sealed cell + docs/result-schema.md; public pack uses SN labels only (no full disk paths).",
+  "result_schema": "result-schema",
+  "result_schema_note": "Pack reverse-mapped from a sealed cell; public pack uses SN labels only (no full disk paths, hosts, or result directories).",
   "playback_role": "stage1-simulator",
-  "source_cell": "2026-09-12-06.23-storage.dendrite-sut",
+  "source_cell": "stage1-single-x1-full",
   "host": "sut",
   "suite": "storage",
   "mode": "full",
   "layout": "stage1-single-x1-full",
   "primarycache": "metadata",
-  "protocol": "B-derived-durations (docs/protocol-b-derived-durations.md)",
+  "protocol": "B-derived-durations",
   "protocol_label": "Protocol B stage1 \u00b7 single-x1 \u00b7 pc=metadata",
   "playback_badge": "SIM \u00b7 single-x1 \u00b7 metadata \u00b7 provisional",
   "story_sealed": false,
@@ -91,7 +91,7 @@
       "platform.*"
     ],
     "hwmon_joined": true,
-    "sensor_schema": "docs/sensor-schema.md"
+    "sensor_schema": "sensor-schema"
   },
   "chapters": [
     {
