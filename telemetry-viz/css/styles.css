@@ -690,7 +690,7 @@ body.lab-page .provisional-banner-inner {
 .viewer-stale .viewer-sample { color: var(--demo-chip); }
 .viewer-stale.is-stale { color: var(--demo-chip); }
 
-/* —— Platform sensors (docs/sensor-schema) —— */
+/* —— Platform sensors —— */
 .platform-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
