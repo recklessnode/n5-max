@@ -47,7 +47,9 @@ def st(test_path, field, kind, unit="", claim=True):
     if claim and not t.get("publishable", False):
         raise BuildError(f"{test_path}.{field} is not publishable and cannot back a claim")
     out = m(f"{test_path}.{field}", kind, unit)
-    if t.get("provisional"):
+    if t.get("unverified"):
+        out += f' <span class="tag ns" title="{esc(t["unverified"])}">unverified</span>'
+    elif t.get("provisional"):
         out += ' <span class="tag prov" title="≥2× spread against its own history">PROVISIONAL</span>'
     elif t.get("steady") is False:
         out += ' <span class="tag ns" title="rails.steadiness.steady == false">non-steady</span>'
@@ -78,6 +80,14 @@ def FW(lf):
     return f"fs_controls_warm[layout_full={lf}]"
 
 
+def HC(layout):
+    return f"hdd_cold[layout_full=hdd-{layout}-none]"
+
+
+def HM(layout):
+    return f"hdd_metadata[layout_full=hdd-{layout}-metadata]"
+
+
 def T(base, test):
     return f"{base}.tests.{test}"
 
@@ -99,6 +109,12 @@ R10S = ZC("stage2-raid10+spare-full")
 BR5, BR6, BR10 = FC("stage5-btrfs-raid5-full"), FC("stage5-btrfs-raid6-full"), FC("stage5-btrfs-raid10-full")
 MD5, MD6, MD10 = FC("stage5-mdadm-ext4-raid5-full"), FC("stage5-mdadm-ext4-raid6-full"), FC("stage5-mdadm-ext4-raid10-full")
 X1, X4 = ZC("stage1-single-x1-full"), ZC("stage2-single-x4-full")
+SEQR1 = "STO-01_seq_read_1M_j1"
+# NVMe vs HDD: like-for-like 5-wide cells, primarycache=metadata (the cells the lab HDD-vs-NVMe comparison uses)
+TIER_PAIRS = [("stripe", ZM("stage2-raid0-full"), HM("stripe")), ("raidz1", ZM("stage2-raidz1-full"), HM("raidz1")),
+              ("raidz2", ZM("stage2-raidz2-full"), HM("raidz2"))]
+HZ1, HZ2, HST = HM("raidz1"), HM("raidz2"), HM("stripe")
+TIER = "hdd_tier"
 
 LAYOUT_NAMES = {
     "single-x1": "Single drive · Gen4 ×1",
@@ -115,6 +131,9 @@ LAYOUT_NAMES = {
     "mdadm-ext4-raid10": "mdadm raid10 + ext4 · 4× ×1",
     "mdadm-ext4-raid5": "mdadm raid5 + ext4 · 5-wide",
     "mdadm-ext4-raid6": "mdadm raid6 + ext4 · 5-wide",
+    "hdd-stripe": "HDD stripe · 5× 28 TB · control",
+    "hdd-raidz1": "HDD RAIDZ1 · 5× 28 TB",
+    "hdd-raidz2": "HDD RAIDZ2 · 5× 28 TB",
 }
 MODEL_NAMES = {
     "smoke-qwen3-0.6b-q8": "Qwen3 0.6B Q8 (smoke test)",
@@ -156,7 +175,13 @@ def table(head, rows, cls="data"):
     return f'<div class="tbl"><table class="{cls}"><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table></div>'
 
 
-TEAL, ORANGE, PURPLE, GREY, BLUE = "#1FA6A0", "#E86A2B", "#7c5cd6", "#8a8f96", "#3b82f6"
+# Chart series name theme.css tokens (resolved per light/dark theme in js/results-charts.js), never hex.
+# Layout colours (--raid10, --raidz1, ...) are reserved for layouts; metrics, backends and models use these.
+C1, C2, C3 = "--chart-1", "--chart-2", "--chart-3"  # copper = the emphasised series, then neutrals
+HIP_C, VK_C = "--ai-hip", "--ai-vulkan"
+NV, NV_S, HD, HD_S = "--tier-nvme", "--tier-nvme-soft", "--tier-hdd", "--tier-hdd-soft"  # NVMe vs hard-drive tiers
+MODEL_C = {"gpt-oss-20b-mxfp4": "--model-1", "gpt-oss-120b-mxfp4": "--model-2",
+           "gemma-4-26b-a4b-q4km": "--model-3", "qwen3.5-122b-a10b-q4km": "--model-4"}  # same as the report
 
 
 # ---------------------------------------------------------------- sections
@@ -168,11 +193,13 @@ def hero():
     return f"""
 <header class="hero" id="top">
   <div class="wrap">
-    <p class="eyebrow">Minisforum N5 MAX · Ryzen AI Max+ 395 · 128&nbsp;GB unified memory · 5× 4&nbsp;TB NVMe</p>
+    <p class="eyebrow">Minisforum N5 MAX · Ryzen AI Max+ 395 · 128&nbsp;GB unified memory · 5× 4&nbsp;TB NVMe · 5× 28&nbsp;TB SATA HDD</p>
     <h1>What the N5 MAX is good for, and how to set it up.</h1>
-    <p class="sub">Measured results from a seven-stage campaign, organised by the workloads we bought the box for.
-      Four of the five NVMe slots run at PCIe Gen4&nbsp;×1 and one at ×4, so the layout you choose matters more than the SSD.</p>
+    <p class="sub">Measured results from a seven-stage NVMe campaign plus the same storage suite on the five SATA hard-drive bays,
+      organised by the workloads we bought the box for. Four of the five NVMe slots run at PCIe Gen4&nbsp;×1 and one at ×4, so the
+      layout you choose matters more than the SSD; the hard drives add capacity, not speed. <a href="#optimal">Jump to the recommended build</a>.</p>
     <p class="status"><span class="tag final">Final campaign data · {esc(meta["generated"])}</span>
+      <span class="tag final">SATA HDD tier added · {esc(meta["hdd_tier_added"])}</span>
       <span class="tag pending">{status}</span>
       <span class="tag">Labels: <b>PROVISIONAL</b> = ≥2× spread vs its own history · <b>non-steady</b> = failed the steadiness rail</span></p>
   </div>
@@ -190,12 +217,17 @@ def at_a_glance():
          "<b>ZFS RAID10</b> on the four ×1 drives for VM disks",
          f"sync 16K {st(T(R10, SYNC), 'iops', 'iops', 'IOPS')} vs {st(T(RZ1, SYNC), 'iops', 'iops', 'IOPS')} on RAIDZ1 · "
          f"mixed {st(T(R10, MIX), 'iops', 'iops', 'IOPS')}",
-         "Supported · SATA tier and SLOG untested"],
+         "Supported · SLOG untested"],
         ["<a href='#archive'>Media and file archive</a>",
          "<b>ZFS RAIDZ2</b> 5-wide; RAIDZ1 if capacity matters more",
          f"{m(RZ2 + '.usable_tib', 'tib', 'TiB')} · {st(T(RZ2, SEQR), 'bw_gbps', 'gbps', 'GB/s')} cold reads · survives two failures · "
          f"rebuild {dv('minutes', [DG('zfs-raidz2') + '.rebuild_wall_s'], 'min')}",
          "Supported · network serving untested"],
+        ["<a href='#tiers'>Bulk storage and backups</a>",
+         "<b>ZFS RAIDZ2</b> on the five SATA hard drives, as a second pool beside the NVMe",
+         f"{m(HZ2 + '.usable_tib', 'tib', 'TiB')} usable · {st(T(HZ2, SEQR1), 'bw_gbps', 'gbps', 'GB/s')} single-stream reads · "
+         f"{st(T(HZ2, SEQW), 'bw_gbps', 'gbps', 'GB/s')} sustained writes",
+         "Supported · resilver and network untested"],
         ["<a href='#big-models'>Models larger than memory</a>",
          "<b>No recommendation</b>",
          f"decode {m(AI('kimi-k2-thinking-smol-iq1kt', 'HIP', 'btrfs') + '.tg128_card', 'toks', 'tok/s')} to "
@@ -207,7 +239,132 @@ def at_a_glance():
   <div class="wrap">
     <h2>Recommendations at a glance</h2>
     {table(["Use case", "Recommended configuration", "Backed by (measured)", "Status"], rows, "data glance")}
+    <p class="note">All of these fit in one box: see <a href="#optimal">the recommended build</a> for how the NVMe and hard-drive pools divide the work.</p>
     <p class="note">Avoid for primary data: <a href="#avoid">btrfs raid5/6, mdadm parity for VMs, btrfs raid10 for single-stream reads</a>.</p>
+  </div>
+</section>"""
+
+
+def optimal():
+    nz1 = ZM("stage2-raidz1-full")
+    rows = [
+        ["Hot tier", "5× 4&nbsp;TB NVMe", "<b>ZFS RAIDZ1</b> 5-wide",
+         "Models, RAG index, documents, active projects",
+         f"{m(RZ1 + '.usable_tib', 'tib', 'TiB')} · {st(T(RZ1, SEQR), 'bw_gbps', 'gbps', 'GB/s')} cold reads · "
+         f"{m(DG('zfs-raidz1') + '.ratios.' + SEQR + '.degraded_pct_of_healthy', 'pct', '%')} of reads kept with a drive out"],
+        ["Hot tier, VM-heavy alternative", "The four Gen4 ×1 NVMe drives (OS on the ×4 drive)", "<b>ZFS RAID10</b>",
+         "VM and database zvols, <span class='mono'>sync</span> left on",
+         f"{m(R10 + '.usable_tib', 'tib', 'TiB')} · sync 16K {st(T(R10, SYNC), 'iops', 'iops', 'IOPS')} vs {st(T(RZ1, SYNC), 'iops', 'iops', 'IOPS')} on RAIDZ1"],
+        ["Capacity tier", "5× 28&nbsp;TB SATA HDD", "<b>ZFS RAIDZ2</b> 5-wide",
+         "Media, backups, archives, snapshots replicated from the hot tier",
+         f"{m(HZ2 + '.usable_tib', 'tib', 'TiB')} · {st(T(HZ2, SEQR1), 'bw_gbps', 'gbps', 'GB/s')} single-stream reads · "
+         f"{st(T(HZ2, SEQW), 'bw_gbps', 'gbps', 'GB/s')} sustained writes"],
+        ["Network", "2×10GbE", "—", "Clients",
+         f"Not measured. One link's line rate is {m(TIER + '.ten_gbe_line_rate_gbps', 'gbps', 'GB/s')}."],
+    ]
+    return f"""
+<section id="optimal" class="band alt">
+  <div class="wrap">
+    <h2>The recommended build, using everything we tested</h2>
+    <p class="lede">Two pools with two jobs. The NVMe drives are the fast tier and the five SATA hard drives are the capacity tier.
+      Neither pool can do the other's job well, and the measurements show where the line falls.</p>
+    {table(["Tier", "Hardware", "Layout", "Holds", "Backed by (measured)"], rows, "data glance")}
+    <h3>Why the work splits this way</h3>
+    <ul class="take">
+      <li><b>Random IO belongs on NVMe.</b> On the same 5-wide RAIDZ1 layout, NVMe does {dv('ratio', [T(nz1, R4R) + '.iops', T(HZ1, R4R) + '.iops'], '×')} the 4K random reads of the hard drives
+        ({st(T(nz1, R4R), 'iops', 'iops', 'IOPS')} against {st(T(HZ1, R4R), 'iops', 'iops', 'IOPS')}). VM disks, databases, the vector index and anything a person waits on go on NVMe.</li>
+      <li><b>Sustained sequential writes are close to a tie.</b> Once the NM790's cache is spent, on the same RAIDZ1 layout NVMe wrote {st(T(nz1, SEQW), 'bw_gbps', 'gbps', 'GB/s')} and the hard drives wrote {st(T(HZ1, SEQW), 'bw_gbps', 'gbps', 'GB/s')}.
+        Large ingests and backup streams give up little by landing on the hard drives.</li>
+      <li><b>The hard drives hold far more.</b> HDD RAIDZ1 holds {m(HZ1 + '.usable_tib', 'tib', 'TiB')}, {dv('ratio', [HZ1 + '.usable_tib', RZ1 + '.usable_tib'], '×')} the NVMe RAIDZ1's {m(RZ1 + '.usable_tib', 'tib', 'TiB')}. RAIDZ2 still holds {m(HZ2 + '.usable_tib', 'tib', 'TiB')}.</li>
+      <li><b>Keep ARC metadata caching on for the hard-drive pool.</b> On HDD RAIDZ2, caching metadata lifted 4K random reads from {st(T(HC('raidz2'), R4R), 'iops', 'iops', 'IOPS')} to {st(T(HZ2, R4R), 'iops', 'iops', 'IOPS')}
+        and 16K random writes from {st(T(HC('raidz2'), R16W), 'iops', 'iops', 'IOPS')} to {st(T(HZ2, R16W), 'iops', 'iops', 'IOPS')}. Never set <span class="mono">primarycache=none</span> on it.</li>
+      <li><b>The SATA controller is not the bottleneck.</b> The fastest hard-drive figure, {st(T(HST, SEQR1), 'bw_gbps', 'gbps', 'GB/s')} (stripe, one stream), is under the Gen3&nbsp;×2 uplink's {m(TIER + '.uplink_spec_gbps', 'gbps', 'GB/s')} line rate. The drives set the speed.</li>
+      <li><b>Why RAIDZ2 and not RAIDZ1 on the hard drives.</b> HDD RAIDZ1 reads a single stream faster ({st(T(HZ1, SEQR1), 'bw_gbps', 'gbps', 'GB/s')} against {st(T(HZ2, SEQR1), 'bw_gbps', 'gbps', 'GB/s')}) and holds more. But resilver time on 28&nbsp;TB drives was not measured, so we recommend keeping the second parity drive until it is. Choose RAIDZ1 only if capacity matters more than that unmeasured rebuild window.</li>
+      <li><b>On the network, the tiers sit on opposite sides of one 10GbE link.</b> Every NVMe pool reads faster than a link's {m(TIER + '.ten_gbe_line_rate_gbps', 'gbps', 'GB/s')} line rate. HDD RAIDZ2 reads a single stream at {st(T(HZ2, SEQR1), 'bw_gbps', 'gbps', 'GB/s')}, below it. Network throughput itself is still unmeasured.</li>
+    </ul>
+    <h3>What the data does not support</h3>
+    <ul class="gaps">
+      <li>Scrub, resilver and degraded reads on the hard-drive pool were not run. The rebuild figures on this page are NVMe only.</li>
+      <li>Both pools under load at the same time was not tested, so whether the NVMe and SATA paths contend is unknown.</li>
+      <li>Hard-drive sync-write figures are marked <b>unverified</b>. They come out higher than NVMe, the drives' write cache is on, and flushes reaching the platters is not proven. Don't put sync-heavy work on the hard drives anyway: their random IO is the weak point.</li>
+      <li>No SMB/NFS or iperf3 figures exist yet for the 2×10GbE ports, and a SLOG was not tested.</li>
+    </ul>
+  </div>
+</section>"""
+
+
+def tiers():
+    labels = ["Stripe (control)", "RAIDZ1", "RAIDZ2"]
+
+    def pub(base, test, field):
+        t = D.resolve(DATA, T(base, test))
+        return T(base, test) + "." + field if t.get("publishable") else None
+
+    c1 = chart("c-tier-seq", "bar", "Sequential throughput, NVMe vs hard drives (5-wide, GB/s)", labels,
+               [series("NVMe read 1M", [pub(n, SEQR, "bw_gbps") for _, n, _ in TIER_PAIRS], NV),
+                series("HDD read 1M", [pub(h, SEQR, "bw_gbps") for _, _, h in TIER_PAIRS], HD),
+                series("NVMe write 1M", [pub(n, SEQW, "bw_gbps") for _, n, _ in TIER_PAIRS], NV_S),
+                series("HDD write 1M", [pub(h, SEQW, "bw_gbps") for _, _, h in TIER_PAIRS], HD_S)],
+               "GB/s", "fio 1M, four jobs, primarycache=metadata, drives preconditioned. Reads are where NVMe pulls away; sustained writes are level on RAIDZ1 and far closer than reads on the other layouts.")
+    c2 = chart("c-tier-iops", "bar", "Random IO, NVMe vs hard drives (5-wide, IOPS, log scale)", labels,
+               [series("NVMe 4K read", [pub(n, R4R, "iops") for _, n, _ in TIER_PAIRS], NV),
+                series("HDD 4K read", [pub(h, R4R, "iops") for _, _, h in TIER_PAIRS], HD),
+                series("NVMe 4K write", [pub(n, R4W, "iops") for _, n, _ in TIER_PAIRS], NV_S),
+                series("HDD 4K write", [pub(h, R4W, "iops") for _, _, h in TIER_PAIRS], HD_S)],
+               "IOPS", "fio on zvols, four jobs, primarycache=metadata. Note the log scale: each gridline is ten times the one below.",
+               log=True)
+    rows = []
+    for lay, n, h in TIER_PAIRS:
+        for tier, base in (("NVMe", n), ("HDD", h)):
+            rows.append([labels[["stripe", "raidz1", "raidz2"].index(lay)] if tier == "NVMe" else "", tier,
+                         m(base + ".usable_tib", "tib"),
+                         st(T(base, SEQR1), "bw_gbps", "gbps", claim=False), st(T(base, SEQR), "bw_gbps", "gbps", claim=False),
+                         st(T(base, SEQW), "bw_gbps", "gbps", claim=False), st(T(base, R4R), "iops", "iops", claim=False),
+                         st(T(base, R4W), "iops", "iops", claim=False), st(T(base, MIX), "iops", "iops", claim=False),
+                         st(T(base, SYNC), "iops", "iops", claim=False)])
+    ratio_rows = []
+    for lay, n, h in TIER_PAIRS:
+        ratio_rows.append([labels[["stripe", "raidz1", "raidz2"].index(lay)],
+                           dv("ratio", [T(n, SEQR) + ".bw_gbps", T(h, SEQR) + ".bw_gbps"], "×"),
+                           dv("ratio", [T(n, SEQW) + ".bw_gbps", T(h, SEQW) + ".bw_gbps"], "×"),
+                           dv("ratio", [T(n, R4R) + ".iops", T(h, R4R) + ".iops"], "×"),
+                           dv("ratio", [T(n, R4W) + ".iops", T(h, R4W) + ".iops"], "×"),
+                           dv("ratio", [h + ".usable_tib", n + ".usable_tib"], "×")])
+    return f"""
+<section id="tiers" class="story">
+  <div class="wrap">
+    <p class="kicker">NVMe and hard drives</p>
+    <h2>The same tests on both tiers</h2>
+    <p class="who">The five SATA bays ran the NVMe campaign's storage suite unchanged: same code, same 5-wide ZFS layouts, same Protocol&nbsp;B windows.</p>
+    <div class="rec">
+      <p class="rec-h">Recommended</p>
+      <p class="rec-pick">ZFS RAIDZ2 across the five 28&nbsp;TB drives as a second pool for bulk data and backups · primarycache at least <span class="mono">metadata</span> · nothing latency-sensitive</p>
+      <ul>
+        <li>{m(HZ2 + '.usable_tib', 'tib', 'TiB')} usable, {st(T(HZ2, SEQR1), 'bw_gbps', 'gbps', 'GB/s')} single-stream reads and {st(T(HZ2, SEQW), 'bw_gbps', 'gbps', 'GB/s')} sustained writes.</li>
+        <li>4K random reads run at {st(T(HZ2, R4R), 'iops', 'iops', 'IOPS')}, against {st(T(ZM('stage2-raidz2-full'), R4R), 'iops', 'iops', 'IOPS')} on NVMe RAIDZ2. That gap is why VMs and indexes stay on NVMe.</li>
+        <li>Never use the stripe for data: it has no redundancy and is shown only as the ceiling.</li>
+      </ul>
+    </div>
+    <div class="grid2">
+      {c1}
+      {c2}
+    </div>
+    <h3>NVMe ahead by</h3>
+    {table(["Layout", "Seq read 1M", "Seq write 1M", "4K read", "4K write", "HDD capacity vs NVMe"], ratio_rows)}
+    <p class="note">Ratios are NVMe ÷ hard drive on the cells charted above; the last column is hard drive ÷ NVMe usable capacity.</p>
+    <h3>Both tiers, primarycache=metadata</h3>
+    {table(["Layout", "Tier", "TiB", "Seq R ×1 job", "Seq R ×4", "Seq W ×4", "4K R IOPS", "4K W IOPS", "Mixed 70/30", "Sync 16K"], rows, "data dense")}
+    <h3>What this means</h3>
+    <ul class="take">
+      <li><b>Hard drives read best with one stream.</b> On every HDD layout one reader beat four: on RAIDZ1, {st(T(HZ1, SEQR1), 'bw_gbps', 'gbps', 'GB/s')} against {st(T(HZ1, SEQR), 'bw_gbps', 'gbps', 'GB/s')}. Parallel readers make the heads seek between streams.</li>
+      <li><b>Parity costs the hard drives more than it costs NVMe.</b> HDD RAIDZ1 does {st(T(HZ1, R4R), 'iops', 'iops', 'IOPS')} 4K random reads, against {st(T(HST, R4R), 'iops', 'iops', 'IOPS')} on the stripe: a 16K zvol block is spread across the drives of a RAIDZ stripe, so one random read costs a seek on several drives.</li>
+      <li><b>The NVMe write figures are post-cache.</b> Both tiers were preconditioned before measuring, so these are sustained rates. Bursts that fit in the NM790's cache write much faster (see <a href="#archive">Media and file archive</a>).</li>
+    </ul>
+    <h3>What the data does not support</h3>
+    <ul class="gaps">
+      <li>Sync-write figures on the hard drives are marked <b>unverified</b> (drive write cache on; flush-to-media not proven). Don't read them as hard drives beating NVMe on sync writes.</li>
+      <li>Per-drive baselines, the controller's concurrency ceiling, scrub and resilver times, degraded reads, and drive temperatures during each case were not measured on the hard drives.</li>
+    </ul>
   </div>
 </section>"""
 
@@ -229,16 +386,15 @@ def story_ai():
     decode_models = [m_ for m_, vk in resident if vk]
     c1 = chart("c-ai-decode", "bar", "Decode speed (tg128, tok/s) by model and backend",
                [MODEL_NAMES[x] for x in decode_models],
-               [series("HIP (ROCm)", [AI(x, "HIP", "btrfs") + ".tg128_card" for x in decode_models], TEAL),
-                series("Vulkan (RADV)", [AI(x, "Vulkan", "btrfs") + ".tg128_card" for x in decode_models], ORANGE)],
+               [series("HIP (ROCm)", [AI(x, "HIP", "btrfs") + ".tg128_card" for x in decode_models], HIP_C),
+                series("Vulkan (RADV)", [AI(x, "Vulkan", "btrfs") + ".tg128_card" for x in decode_models], VK_C)],
                "tok/s", "llama-bench tg128 at depth 0, models resident in memory, loaded from cold btrfs raid5. Higher is better.",
                horizontal=True)
     depth_models = ["gpt-oss-20b-mxfp4", "gemma-4-26b-a4b-q4km", "gpt-oss-120b-mxfp4", "qwen3.5-122b-a10b-q4km"]
     depths = [("d0", "0"), ("d8192", "8k"), ("d32768", "32k"), ("d55000", "55k")]
-    pal = [TEAL, ORANGE, PURPLE, BLUE]
     c2 = chart("c-ai-depth", "line", "Decode speed as the context fills (HIP, tok/s)",
                [lbl for _, lbl in depths],
-               [series(MODEL_NAMES[x], [AI(x, "HIP", "btrfs") + f".depth.tg128.{d}" for d, _ in depths], pal[i])
+               [series(MODEL_NAMES[x], [AI(x, "HIP", "btrfs") + f".depth.tg128.{d}" for d, _ in depths], MODEL_C[x])
                 for i, x in enumerate(depth_models)],
                "tok/s", "tg128 measured at each context depth with f16 KV cache. KV-cache quantisation was not tested.")
     g_b, g_z = AI("gemma-4-26b-a4b-q4km", "HIP", "btrfs"), AI("gemma-4-26b-a4b-q4km", "HIP", "zfs")
@@ -306,9 +462,9 @@ def story_vm():
         return T(base, test) + "." + field if t.get("publishable") else None
 
     c = chart("c-vm-iops", "bar", "Small-block IO on ZFS layouts (cold, IOPS)", labels,
-              [series("Sync write 16K", [pub(b, SYNC, "iops") for _, b in zl], ORANGE),
-               series("Random write 4K", [pub(b, R4W, "iops") for _, b in zl], TEAL),
-               series("Mixed 70/30 16K", [pub(b, MIX, "iops") for _, b in zl], PURPLE)],
+              [series("Sync write 16K", [pub(b, SYNC, "iops") for _, b in zl], C1),
+               series("Random write 4K", [pub(b, R4W, "iops") for _, b in zl], C2),
+               series("Mixed 70/30 16K", [pub(b, MIX, "iops") for _, b in zl], C3)],
               "IOPS", "fio on zvols, primarycache=none. A missing bar is a PROVISIONAL figure (RAIDZ1 mixed 70/30), left out on purpose.",
               log=True)
     rows = []
@@ -343,7 +499,7 @@ def story_vm():
     <h3>What the data does not support</h3>
     <ul class="gaps">
       <li>A SLOG device on the ×4 slot was not tested, so there is no figure for RAIDZ1 + SLOG.</li>
-      <li>The five 3.5″ SATA bays (shared Gen3 ×2 uplink) were not benchmarked. Using them as a backup pool is reasonable, but there is no data for it.</li>
+      <li>The SATA hard-drive pools were measured (see <a href="#tiers">NVMe and hard drives</a>) and are no place for VM disks: HDD RAIDZ1 does {st(T(HZ1, R4W), 'iops', 'iops', 'IOPS')} 4K random writes against {st(T(ZM('stage2-raidz1-full'), R4W), 'iops', 'iops', 'IOPS')} on NVMe RAIDZ1. Use them for backups of the VM pool.</li>
       <li>Random IO can't be ranked across ZFS, btrfs and mdadm: ZFS ran on zvols and the others on files.</li>
       <li>Putting the OS on the ×4 drive alongside a RAID10 array is the intended layout, but the OS placement itself was not benchmarked.</li>
     </ul>
@@ -356,12 +512,12 @@ def story_archive():
     arm_label = {a["layout"]: a["arm"] for a in DATA["degraded_stage7"]}
     c = chart("c-degraded", "bar", "Read speed kept with one drive failed (% of healthy)",
               [arm_label[a] for a in arms],
-              [series("Degraded seq read", [DG(a) + f".ratios.{SEQR}.degraded_pct_of_healthy" for a in arms], TEAL)],
+              [series("Degraded seq read", [DG(a) + f".ratios.{SEQR}.degraded_pct_of_healthy" for a in arms], C1)],
               "%", "Stage 7: pool filled to 50 % with incompressible data, one member failed, sequential read 1M ×4 measured while degraded.",
               horizontal=True, max=100)
     c2 = chart("c-rebuild", "bar", "Time to rebuild onto a replacement drive (seconds)",
                [arm_label[a] for a in arms],
-               [series("Rebuild wall time", [DG(a) + ".rebuild_wall_s" for a in arms], ORANGE)],
+               [series("Rebuild wall time", [DG(a) + ".rebuild_wall_s" for a in arms], C1)],
                "s", "ZFS resilvers only allocated blocks. 50 % fill, idle pool.", horizontal=True)
     rows = []
     for a, base in [("zfs-raidz1", RZ1), ("zfs-raidz2", RZ2), ("btrfs-raid5", BR5), ("btrfs-raid6", BR6)]:
@@ -382,8 +538,9 @@ def story_archive():
     <p class="who">You want bulk storage for media, backups and shared files that survives drive failures.</p>
     <div class="rec">
       <p class="rec-h">Recommended</p>
-      <p class="rec-pick">ZFS RAIDZ2 5-wide for two-failure tolerance · ZFS RAIDZ1 if you need the extra capacity · scrub monthly</p>
+      <p class="rec-pick">Bulk archive: ZFS RAIDZ2 on the five SATA hard drives · all-NVMe box: ZFS RAIDZ2 5-wide, or RAIDZ1 for the extra capacity · scrub monthly</p>
       <ul>
+        <li>Hard-drive RAIDZ2: {m(HZ2 + '.usable_tib', 'tib', 'TiB')} and {st(T(HZ2, SEQR1), 'bw_gbps', 'gbps', 'GB/s')} single-stream reads, enough for media and backups (<a href="#tiers">details</a>). Its degraded and rebuild behaviour was not measured; the figures below are NVMe.</li>
         <li>RAIDZ2: {m(RZ2 + '.usable_tib', 'tib', 'TiB')}, {st(T(RZ2, SEQR), 'bw_gbps', 'gbps', 'GB/s')} cold reads, and {m(DG('zfs-raidz2') + '.ratios.' + SEQR + '.degraded_pct_of_healthy', 'pct', '%')} of read speed with a drive out.</li>
         <li>RAIDZ1: {m(RZ1 + '.usable_tib', 'tib', 'TiB')} and {m(DG('zfs-raidz1') + '.ratios.' + SEQR + '.degraded_pct_of_healthy', 'pct', '%')} degraded, rebuilt in {dv('minutes', [DG('zfs-raidz1') + '.rebuild_wall_s'], 'min')}.</li>
       </ul>
@@ -397,14 +554,15 @@ def story_archive():
     <h3>What this means</h3>
     <ul class="take">
       <li><b>ZFS keeps serving when a drive dies; btrfs parity doesn't.</b> btrfs raid5 drops to {m(DG('btrfs-raid5') + '.ratios.' + SEQR + '.degraded_pct_of_healthy', 'pct', '%')} of its read speed with a drive out and takes {dv('minutes', [DG('btrfs-raid5') + '.rebuild_wall_s'], 'min')} to rebuild.</li>
-      <li><b>Healthy reads are faster than 10GbE on every candidate.</b> A single client will be network-bound on reads. Network throughput itself was not measured.</li>
+      <li><b>Healthy NVMe reads are faster than 10GbE on every candidate.</b> A single client will be network-bound on reads from the NVMe pools; the hard-drive RAIDZ pools read a single stream below one link's line rate. Network throughput itself was not measured.</li>
       <li><b>Big sustained writes slow down on these drives.</b> In a no-failure control the same write sequence returned {m(ctl1, 'pct', '%')} and {m(ctl2, 'pct', '%')} of its first sequential-write speed: the NM790 slows once its cache is spent. Plan large ingests with that in mind.</li>
       <li><b>Thermals are fine.</b> A one-hour mixed soak on RAIDZ1 held {m(soak + '.bw_gbps', 'gbps', 'GB/s')} steady with drives peaking at {m(soak + '.drive_temp_max_c', 'c', '°C')}.</li>
       <li><b>USB ingest.</b> Copying from a USB-attached NVMe into RAIDZ1 ran at {m(usb + '.read_mbps', 'mbps', 'MB/s')} and back out at {m(usb + '.write_mbps', 'mbps', 'MB/s')}. Post-campaign run on a different OS image; the enclosure fell back from UAS, so treat it as a floor.</li>
     </ul>
     <h3>What the data does not support</h3>
     <ul class="gaps">
-      <li>SMB/NFS throughput over the 2×10GbE ports and the SATA bay tier were not measured.</li>
+      <li>SMB/NFS throughput over the 2×10GbE ports was not measured.</li>
+      <li>Scrub, resilver and degraded reads on the hard-drive pool were not measured.</li>
       <li>The btrfs raid5/6 write-hole (unclean shutdown) test was built but not run.</li>
     </ul>
   </div>
@@ -468,8 +626,9 @@ AXES = [
     ("sync", "Sync write 16K", SYNC, "iops", "IOPS"),
 ]
 REGIMES = [
-    ("cold", "Cold (layout story)", [("zfs_stage12_cold", e) for e in DATA["zfs_stage12_cold"]] + [("fs_controls_cold", e) for e in DATA["fs_controls_cold"]]),
-    ("metadata", "ZFS metadata ARC", [("zfs_stage12_metadata", e) for e in DATA["zfs_stage12_metadata"]]),
+    ("cold", "Cold (layout story)", [("zfs_stage12_cold", e) for e in DATA["zfs_stage12_cold"]] + [("fs_controls_cold", e) for e in DATA["fs_controls_cold"]]
+     + [("hdd_cold", e) for e in DATA["hdd_cold"]]),
+    ("metadata", "ZFS metadata ARC", [("zfs_stage12_metadata", e) for e in DATA["zfs_stage12_metadata"]] + [("hdd_metadata", e) for e in DATA["hdd_metadata"]]),
     ("warm", "Warm page cache (btrfs/mdadm)", [("fs_controls_warm", e) for e in DATA["fs_controls_warm"]]),
 ]
 
@@ -495,7 +654,7 @@ def explorer_data():
                 else:
                     vals[k] = None
                     srcs[k] = path
-                    notes[k] = "PROVISIONAL" if t.get("provisional") else "non-steady"
+                    notes[k] = "unverified" if t.get("unverified") else ("PROVISIONAL" if t.get("provisional") else "non-steady")
             configs.append({"id": f"{rid}:{e['layout_full']}", "label": LAYOUT_NAMES.get(e["layout"], e["layout"]),
                             "layout_full": e["layout_full"], "base": base, "values": vals, "src": srcs, "notes": notes})
         out["regimes"].append({"id": rid, "label": rlabel, "configs": configs})
@@ -512,7 +671,7 @@ def explorer():
       <fieldset class="ex-regime"><legend>Cache regime</legend><div id="ex-regimes"></div></fieldset>
       <fieldset class="ex-layouts"><legend>Layouts (max 4)</legend><div id="ex-configs"></div></fieldset>
       <div class="ex-chart"><canvas id="ex-radar" role="img" aria-label="Radar of the selected tested layouts"></canvas></div>
-      <p class="cap" id="ex-cap">Each axis is scaled so 100 % is the best tested value in the selected regime. Hover a point for its measured value. A gap means that figure is non-steady or PROVISIONAL and is not plotted.</p>
+      <p class="cap" id="ex-cap">Each axis is scaled so 100 % is the best tested value in the selected regime. Hover a point for its measured value. A gap means that figure is non-steady, PROVISIONAL or unverified and is not plotted. The HDD entries are the SATA hard-drive pools.</p>
       <div id="ex-table"></div>
       <p class="note">Compare random and sync IO within a stack only: ZFS ran on zvols, btrfs and mdadm on files. Sequential write also differs by drive state, because only the ZFS cells preconditioned the drives (see <a href="#archive">Media and file archive</a>). Warm figures measure the page cache, not the array.</p>
     </div>
@@ -525,7 +684,7 @@ def lane_tax():
 <section id="platform" class="band alt">
   <div class="wrap">
     <h2>The platform in one paragraph</h2>
-    <p>Each of the four ×1 slots carries one drive at about {st(T(X1, SEQR), 'bw_gbps', 'gbps', 'GB/s')}; the ×4 slot reads {st(T(X4, SEQR), 'bw_gbps', 'gbps', 'GB/s')}. Striping across all five lifts sequential reads to {st(T(BR5, SEQR), 'bw_gbps', 'gbps', 'GB/s')} (btrfs raid5) and {st(T(MD5, SEQR), 'bw_gbps', 'gbps', 'GB/s')} (mdadm raid5), the fastest pools measured. Warm reads hit the memory ceiling (about {st(T(FW('stage5-btrfs-raid5-full'), SEQR), 'bw_gbps', 'gbps', 'GB/s')} on every layout) and say nothing about the array.</p>
+    <p>Each of the four ×1 slots carries one drive at about {st(T(X1, SEQR), 'bw_gbps', 'gbps', 'GB/s')}; the ×4 slot reads {st(T(X4, SEQR), 'bw_gbps', 'gbps', 'GB/s')}. Striping across all five lifts sequential reads to {st(T(BR5, SEQR), 'bw_gbps', 'gbps', 'GB/s')} (btrfs raid5) and {st(T(MD5, SEQR), 'bw_gbps', 'gbps', 'GB/s')} (mdadm raid5), the fastest pools measured. Warm reads hit the memory ceiling (about {st(T(FW('stage5-btrfs-raid5-full'), SEQR), 'bw_gbps', 'gbps', 'GB/s')} on every layout) and say nothing about the array. The five SATA hard drives share one JMB58x controller on a Gen3&nbsp;×2 uplink; their best figure, {st(T(HST, SEQR1), 'bw_gbps', 'gbps', 'GB/s')} on a stripe, stays under that uplink's {m(TIER + '.uplink_spec_gbps', 'gbps', 'GB/s')} line rate.</p>
   </div>
 </section>"""
 
@@ -536,7 +695,8 @@ def storage_tables():
             (MIX, "iops", "iops", "Mixed"), (SYNC, "iops", "iops", "Sync 16K")]
     blocks = []
     for sec, title in [("zfs_stage12_cold", "ZFS · cold (primarycache=none)"), ("fs_controls_cold", "btrfs and mdadm · cold"),
-                       ("zfs_stage12_metadata", "ZFS · primarycache=metadata"), ("fs_controls_warm", "btrfs and mdadm · warm (page cache)")]:
+                       ("zfs_stage12_metadata", "ZFS · primarycache=metadata"), ("fs_controls_warm", "btrfs and mdadm · warm (page cache)"),
+                       ("hdd_cold", "SATA hard drives · ZFS cold (primarycache=none)"), ("hdd_metadata", "SATA hard drives · ZFS primarycache=metadata")]:
         rows = []
         for e in DATA[sec]:
             base = f"{sec}[layout_full={e['layout_full']}]"
@@ -549,7 +709,7 @@ def storage_tables():
 <section id="data" class="band">
   <div class="wrap">
     <h2>All storage results</h2>
-    <details><summary>Show every published storage case (four tables)</summary>
+    <details><summary>Show every published storage case (six tables)</summary>
     {''.join(blocks)}
     </details>
   </div>
@@ -566,8 +726,9 @@ def gaps_and_method():
       <tr><td>Image and video generation workloads</td><td>no published results</td></tr></tbody></table></div>
     <h2 id="method" class="spaced">Method, briefly</h2>
     <ul class="method">
-      <li>Hardware: five Lexar NM790 4&nbsp;TB (DRAM-less, no power-loss protection), labelled SN1–SN5. SN1–SN4 on Gen4 ×1, SN5 on Gen4 ×4.</li>
+      <li>Hardware: five Lexar NM790 4&nbsp;TB (DRAM-less, no power-loss protection), labelled SN1–SN5. SN1–SN4 on Gen4 ×1, SN5 on Gen4 ×4. The SATA tier is five Seagate ST28000NM000C 28&nbsp;TB 7200&nbsp;rpm drives behind the JMB58x controller, run with the identical storage suite in a disposable test guest; SMART was checked before and after and all five passed.</li>
       <li>Storage figures are fio Protocol B published cases: one sealed case per test, with a steadiness check. Non-steady and PROVISIONAL values are labelled and never used for a recommendation.</li>
+      <li>Hard-drive sync-write (STO-04) figures are printed with an <b>unverified</b> tag and never back a recommendation: the drives' write cache is on and flush-to-media is not proven.</li>
       <li>Cold means <span class="mono">primarycache=none</span> on ZFS or dropped caches on btrfs/mdadm. Runs with a link-downtrained drive were excluded.</li>
       <li>AI figures are llama.cpp llama-bench (HIP/ROCm and Vulkan/RADV), f16 KV cache.</li>
       <li>Every number on this page is read from <a href="data/sealed-metrics.json">data/sealed-metrics.json</a>; hover a figure to see its source key.</li>
@@ -593,7 +754,7 @@ def downloads():
 
 
 def page():
-    body = "".join([hero(), at_a_glance(), story_ai(), story_vm(), story_archive(), story_big(), avoid(),
+    body = "".join([hero(), at_a_glance(), optimal(), story_ai(), story_vm(), story_archive(), story_big(), tiers(), avoid(),
                     lane_tax(), explorer(), storage_tables(), gaps_and_method(), downloads()])
     payload = {"charts": CHARTS, "explorer": explorer_data()}
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":")).replace("</", "<\\/")
@@ -603,7 +764,7 @@ def page():
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>N5 MAX: what it's good for and how to set it up · measured results</title>
-  <meta name="description" content="Minisforum N5 MAX benchmark results organised by use case: local AI and RAG, AI + VM server, media archive, and models larger than memory. Recommended configuration for each, from sealed measurements." />
+  <meta name="description" content="Minisforum N5 MAX benchmark results organised by use case: local AI and RAG, AI + VM server, media archive, bulk storage on the SATA hard-drive bays, and models larger than memory. NVMe vs HDD tiers compared, and a recommended two-pool build, from sealed measurements." />
   <!-- Generated by scripts/site/build.py from data/sealed-metrics.json. Do not edit by hand. -->
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/results.css" />
@@ -617,10 +778,12 @@ def page():
       <a class="brand" href="#top">N5 MAX results</a>
       <div class="links">
         <a href="#verdict">Verdict</a>
+        <a href="#optimal">Build</a>
         <a href="#ai-box">Local AI</a>
         <a href="#vm-server">AI + VMs</a>
         <a href="#archive">Archive</a>
         <a href="#big-models">Big models</a>
+        <a href="#tiers">NVMe vs HDD</a>
         <a href="#explore">Compare</a>
         <a href="#limits">Limits</a>
         <a href="#downloads">PDF &amp; data</a>
@@ -632,7 +795,7 @@ def page():
     </div>
   </nav>
 {body}
-  <footer class="foot"><div class="wrap">Figures from sealed Protocol B published cases · final campaign data {esc(DATA['meta']['generated'])} · drive labels SN1–SN5 only</div></footer>
+  <footer class="foot"><div class="wrap">Figures from sealed Protocol B published cases · final campaign data {esc(DATA['meta']['generated'])} · SATA HDD tier {esc(DATA['meta']['hdd_tier_added'])} · drive labels SN1–SN5 only</div></footer>
   <script type="application/json" id="n5-data">{blob}</script>
 </body>
 </html>

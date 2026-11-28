@@ -7,7 +7,9 @@
     "recommended_default": "raidz1 (5-wide)",
     "mdadm_anomaly": "RESOLVED: the 1.14 GB/s pin was SN1 link-trained at Gen1 x1; Gen4 reruns read 9.035 GB/s. No 8x claim.",
     "campaign": "final (stages 1-7 sealed; stage 8 deferred)",
-    "write_hole": "btrfs raid5/6 data write-hole unmitigated upstream; -m raid1c3 protects metadata only; trip test not run"
+    "write_hole": "btrfs raid5/6 data write-hole unmitigated upstream; -m raid1c3 protects metadata only; trip test not run",
+    "hdd_tier_added": "2026-11-28",
+    "optimal_configuration": "two pools: NVMe ZFS RAIDZ1 5-wide hot tier (or RAID10 on the four x1 drives for VM disks) + SATA HDD ZFS RAIDZ2 5-wide capacity tier; HDD resilver, network and NVMe+SATA concurrency unmeasured"
   },
   "zfs_stage12_cold": [
     {
@@ -6160,12 +6162,28 @@
       "status": "not run"
     },
     {
-      "item": "5x3.5in SATA bay tier (JMB58x, Gen3 x2 shared)",
+      "item": "SATA bay tier: layouts (stripe, RAIDZ1, RAIDZ2; cold and metadata)",
+      "status": "measured 2026-11-28 (sealed)"
+    },
+    {
+      "item": "SATA bay tier: per-drive baseline and controller concurrency ceiling",
       "status": "not run"
     },
     {
-      "item": "2x10GbE end-to-end client throughput (SMB/NFS)",
+      "item": "SATA bay tier: scrub, resilver and degraded reads on 28 TB drives",
       "status": "not run"
+    },
+    {
+      "item": "NVMe and SATA pools loaded at the same time",
+      "status": "not run"
+    },
+    {
+      "item": "HDD sync-write flush behaviour (drive write cache is on)",
+      "status": "open; HDD sync figures unverified"
+    },
+    {
+      "item": "2x10GbE end-to-end client throughput (SMB/NFS)",
+      "status": "not run; test plan ready (link gate, iperf3, NFS/SMB fio)"
     },
     {
       "item": "In-campaign USB ingest (STO-13)",
@@ -6215,7 +6233,7 @@
     {
       "id": "ai-vm",
       "title": "AI + VM server",
-      "pick": "ZFS RAID10 for VM disks + RAIDZ1 for models/data; SATA bays as separate cold pool (unmeasured)",
+      "pick": "ZFS RAID10 for VM disks + RAIDZ1 for models/data; SATA HDD RAIDZ2 as a separate capacity pool (measured 2026-11-28; resilver unmeasured)",
       "why": "RAID10 sync 16K 1,675 IOPS vs RAIDZ1 415",
       "evidence": [
         "stage1-raid10-full STO-04_sync_write_16k_j4 1,675 IOPS",
@@ -6225,11 +6243,12 @@
     {
       "id": "media",
       "title": "Media / archive",
-      "pick": "ZFS RAIDZ2 5-wide (or RAIDZ1 for capacity)",
+      "pick": "Bulk: ZFS RAIDZ2 on the five SATA HDDs (74.54 TiB); all-NVMe: RAIDZ2 5-wide (or RAIDZ1 for capacity)",
       "why": "Two-failure tolerance; cold seq read 8.911 GB/s; 59.55 % reads kept degraded",
       "evidence": [
         "stage1-raidz2-full STO-01_seq_read_1M_j4 8.911 GB/s",
-        "stage7-zfs-raidz2 STO-09 degraded seq read 59.55 %"
+        "stage7-zfs-raidz2 STO-09 degraded seq read 59.55 %",
+        "hdd-raidz2-metadata usable_tib 74.54, STO-01_seq_read_1M_j1 0.775 GB/s"
       ]
     },
     {
@@ -6282,6 +6301,938 @@
       "id": "soak",
       "claim": "1 h mixed soak steady at 0.886 GB/s; drives peak 59.85 C",
       "evidence": "stage4 SOAK-02"
+    }
+  ],
+  "hdd_tier": {
+    "measured": "2026-11-28",
+    "drives": "5x Seagate ST28000NM000C 28 TB, 7200 rpm, SATA 6 Gb/s, in the five 3.5in SATA bays",
+    "controller": "JMB58x SATA bridge on a PCIe Gen3 x2 uplink",
+    "uplink_spec_gbps": 1.969,
+    "uplink_note": "Gen3 x2 line rate per direction (8 GT/s x 2 lanes, 128b/130b): a specification, not a measurement",
+    "suite": "the NVMe campaign storage suite STO-01..06, identical code, Protocol B, 5-wide ZFS, ashift=12, lz4, direct=always",
+    "nvme_reference": "zfs_stage12_metadata stage2-raid0/raidz1/raidz2: the NVMe 5-wide cells the lab comparison uses",
+    "ten_gbe_line_rate_gbps": 1.25,
+    "ten_gbe_note": "10 Gb/s line rate divided by 8: a specification, not a measurement; network throughput was not measured",
+    "flags": [
+      "STO-04 sync writes on HDD are unverified: drive write cache measured enabled, flush-to-media not proven",
+      "Per-case HDD temperature unmeasured (no SATA hwmon in the test guest); SMART before/after: all five PASS",
+      "Not run on HDD: per-drive baseline, controller concurrency, scrub, resilver, degraded reads, NVMe+SATA at once"
+    ]
+  },
+  "hdd_cold": [
+    {
+      "layout": "hdd-stripe",
+      "layout_full": "hdd-stripe-none",
+      "stage": "hdd",
+      "cache": "none",
+      "usable_tib": 126.53,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 1.07,
+          "iops": 1021,
+          "w_amp": null,
+          "r_amp": 1.01,
+          "p99_ms": 47.45,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.837,
+          "iops": 798,
+          "w_amp": null,
+          "r_amp": 1.014,
+          "p99_ms": 265.29,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.344,
+          "iops": 328,
+          "w_amp": 1.006,
+          "r_amp": null,
+          "p99_ms": 116.92,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.886,
+          "iops": 844,
+          "w_amp": 0.996,
+          "r_amp": null,
+          "p99_ms": 210.76,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.005,
+          "iops": 1242,
+          "w_amp": null,
+          "r_amp": 10.746,
+          "p99_ms": 125.3,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.005,
+          "iops": 1225,
+          "w_amp": 22.417,
+          "r_amp": null,
+          "p99_ms": 463.47,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.02,
+          "iops": 1211,
+          "w_amp": null,
+          "r_amp": 3.966,
+          "p99_ms": 135.27,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.073,
+          "iops": 4484,
+          "w_amp": 5.401,
+          "r_amp": null,
+          "p99_ms": 304.09,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.051,
+          "iops": 771,
+          "w_amp": null,
+          "r_amp": 1.78,
+          "p99_ms": 189.79,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.207,
+          "iops": 3156,
+          "w_amp": 2.192,
+          "r_amp": null,
+          "p99_ms": 396.36,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.024,
+          "iops": 1475,
+          "w_amp": 6.139,
+          "r_amp": 4.563,
+          "p99_ms": 183.5,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.09,
+          "iops": 5489,
+          "w_amp": 2.468,
+          "r_amp": null,
+          "p99_ms": 28.97,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.245,
+          "iops": 18220,
+          "w_amp": 0.851,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.016,
+          "iops": 1208,
+          "w_amp": null,
+          "r_amp": 2.205,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz1",
+      "layout_full": "hdd-raidz1-none",
+      "stage": "hdd",
+      "cache": "none",
+      "usable_tib": 100.95,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 0.893,
+          "iops": 852,
+          "w_amp": null,
+          "r_amp": 1.006,
+          "p99_ms": 55.84,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.628,
+          "iops": 599,
+          "w_amp": null,
+          "r_amp": 1.004,
+          "p99_ms": 227.54,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.557,
+          "iops": 531,
+          "w_amp": 1.252,
+          "r_amp": null,
+          "p99_ms": 156.24,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.637,
+          "iops": 607,
+          "w_amp": 1.249,
+          "r_amp": null,
+          "p99_ms": 358.61,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.001,
+          "iops": 338,
+          "w_amp": null,
+          "r_amp": 11.445,
+          "p99_ms": 362.81,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.001,
+          "iops": 336,
+          "w_amp": 32.828,
+          "r_amp": null,
+          "p99_ms": 599.79,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.005,
+          "iops": 330,
+          "w_amp": null,
+          "r_amp": 3.969,
+          "p99_ms": 375.39,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.038,
+          "iops": 2289,
+          "w_amp": 7.095,
+          "r_amp": null,
+          "p99_ms": 509.61,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.015,
+          "iops": 231,
+          "w_amp": null,
+          "r_amp": 2.014,
+          "p99_ms": 513.8,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.103,
+          "iops": 1566,
+          "w_amp": 3.044,
+          "r_amp": null,
+          "p99_ms": 692.06,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.007,
+          "iops": 427,
+          "w_amp": 8.544,
+          "r_amp": 4.798,
+          "p99_ms": 463.47,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.057,
+          "iops": 3500,
+          "w_amp": 3.969,
+          "r_amp": null,
+          "p99_ms": 58.98,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.298,
+          "iops": 22142,
+          "w_amp": 1.372,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.018,
+          "iops": 1347,
+          "w_amp": null,
+          "r_amp": 2.202,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz2",
+      "layout_full": "hdd-raidz2-none",
+      "stage": "hdd",
+      "cache": "none",
+      "usable_tib": 74.54,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 0.721,
+          "iops": 688,
+          "w_amp": null,
+          "r_amp": 1.013,
+          "p99_ms": 65.8,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.536,
+          "iops": 511,
+          "w_amp": null,
+          "r_amp": 1.006,
+          "p99_ms": 254.8,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.52,
+          "iops": 495,
+          "w_amp": 1.675,
+          "r_amp": null,
+          "p99_ms": 164.63,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.541,
+          "iops": 515,
+          "w_amp": 1.678,
+          "r_amp": null,
+          "p99_ms": 383.78,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 424,
+          "w_amp": null,
+          "r_amp": 11.242,
+          "p99_ms": 304.09,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 391,
+          "w_amp": 48.638,
+          "r_amp": null,
+          "p99_ms": 734.0,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.006,
+          "iops": 390,
+          "w_amp": null,
+          "r_amp": 3.979,
+          "p99_ms": 329.25,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.028,
+          "iops": 1711,
+          "w_amp": 10.776,
+          "r_amp": null,
+          "p99_ms": 926.94,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.016,
+          "iops": 248,
+          "w_amp": null,
+          "r_amp": 2.114,
+          "p99_ms": 484.44,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.08,
+          "iops": 1220,
+          "w_amp": 4.53,
+          "r_amp": null,
+          "p99_ms": 1115.68,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.008,
+          "iops": 508,
+          "w_amp": 13.059,
+          "r_amp": 4.756,
+          "p99_ms": 480.25,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.044,
+          "iops": 2662,
+          "w_amp": 6.079,
+          "r_amp": null,
+          "p99_ms": 65.27,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.268,
+          "iops": 19892,
+          "w_amp": 2.023,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.014,
+          "iops": 1063,
+          "w_amp": null,
+          "r_amp": 2.201,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    }
+  ],
+  "hdd_metadata": [
+    {
+      "layout": "hdd-stripe",
+      "layout_full": "hdd-stripe-metadata",
+      "stage": "hdd",
+      "cache": "metadata",
+      "usable_tib": 126.53,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 1.339,
+          "iops": 1276,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 47.97,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.868,
+          "iops": 828,
+          "w_amp": null,
+          "r_amp": 0.999,
+          "p99_ms": 274.73,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.376,
+          "iops": 358,
+          "w_amp": 1.0,
+          "r_amp": null,
+          "p99_ms": 110.62,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.89,
+          "iops": 848,
+          "w_amp": 1.0,
+          "r_amp": null,
+          "p99_ms": 227.54,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.008,
+          "iops": 1993,
+          "w_amp": null,
+          "r_amp": 3.999,
+          "p99_ms": 83.36,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.007,
+          "iops": 1660,
+          "w_amp": 22.446,
+          "r_amp": null,
+          "p99_ms": 442.5,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.032,
+          "iops": 1959,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 83.36,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.309,
+          "iops": 18876,
+          "w_amp": 3.152,
+          "r_amp": null,
+          "p99_ms": 7.18,
+          "steady": false,
+          "provisional": false,
+          "publishable": false
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.042,
+          "iops": 646,
+          "w_amp": null,
+          "r_amp": 1.059,
+          "p99_ms": 206.57,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.573,
+          "iops": 8745,
+          "w_amp": 1.848,
+          "r_amp": null,
+          "p99_ms": 14.75,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.036,
+          "iops": 2173,
+          "w_amp": 6.318,
+          "r_amp": 1.0,
+          "p99_ms": 108.53,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.106,
+          "iops": 6468,
+          "w_amp": 2.563,
+          "r_amp": null,
+          "p99_ms": 31.33,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.332,
+          "iops": 24692,
+          "w_amp": 0.847,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.017,
+          "iops": 1263,
+          "w_amp": null,
+          "r_amp": 1.538,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz1",
+      "layout_full": "hdd-raidz1-metadata",
+      "stage": "hdd",
+      "cache": "metadata",
+      "usable_tib": 100.95,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 1.075,
+          "iops": 1025,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 30.54,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.605,
+          "iops": 576,
+          "w_amp": null,
+          "r_amp": 0.999,
+          "p99_ms": 227.54,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.543,
+          "iops": 518,
+          "w_amp": 1.247,
+          "r_amp": null,
+          "p99_ms": 168.82,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.642,
+          "iops": 611,
+          "w_amp": 1.25,
+          "r_amp": null,
+          "p99_ms": 350.22,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 578,
+          "w_amp": null,
+          "r_amp": 3.995,
+          "p99_ms": 208.67,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 524,
+          "w_amp": 31.636,
+          "r_amp": null,
+          "p99_ms": 583.01,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.009,
+          "iops": 575,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 208.67,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.188,
+          "iops": 11500,
+          "w_amp": 3.744,
+          "r_amp": null,
+          "p99_ms": 9.5,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.014,
+          "iops": 214,
+          "w_amp": null,
+          "r_amp": 1.248,
+          "p99_ms": 505.41,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.316,
+          "iops": 4820,
+          "w_amp": 2.393,
+          "r_amp": null,
+          "p99_ms": 24.51,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.01,
+          "iops": 626,
+          "w_amp": 8.54,
+          "r_amp": 0.999,
+          "p99_ms": 400.56,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.06,
+          "iops": 3669,
+          "w_amp": 3.932,
+          "r_amp": null,
+          "p99_ms": 61.08,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.302,
+          "iops": 22465,
+          "w_amp": 1.36,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.014,
+          "iops": 1077,
+          "w_amp": null,
+          "r_amp": 1.537,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz2",
+      "layout_full": "hdd-raidz2-metadata",
+      "stage": "hdd",
+      "cache": "metadata",
+      "usable_tib": 74.54,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 0.775,
+          "iops": 739,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 72.88,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.706,
+          "iops": 673,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 193.99,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.519,
+          "iops": 494,
+          "w_amp": 1.677,
+          "r_amp": null,
+          "p99_ms": 181.4,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.528,
+          "iops": 503,
+          "w_amp": 1.669,
+          "r_amp": null,
+          "p99_ms": 400.56,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.003,
+          "iops": 718,
+          "w_amp": null,
+          "r_amp": 3.996,
+          "p99_ms": 181.4,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 608,
+          "w_amp": 46.155,
+          "r_amp": null,
+          "p99_ms": 801.11,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.012,
+          "iops": 705,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 185.6,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.132,
+          "iops": 8055,
+          "w_amp": 5.516,
+          "r_amp": null,
+          "p99_ms": 11.34,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.017,
+          "iops": 260,
+          "w_amp": null,
+          "r_amp": 1.326,
+          "p99_ms": 429.92,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.192,
+          "iops": 2934,
+          "w_amp": 3.737,
+          "r_amp": null,
+          "p99_ms": 30.02,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.013,
+          "iops": 783,
+          "w_amp": 12.672,
+          "r_amp": 0.999,
+          "p99_ms": 459.28,
+          "steady": false,
+          "provisional": false,
+          "publishable": false
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.045,
+          "iops": 2761,
+          "w_amp": 6.042,
+          "r_amp": null,
+          "p99_ms": 73.92,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.285,
+          "iops": 21186,
+          "w_amp": 2.022,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.016,
+          "iops": 1221,
+          "w_amp": null,
+          "r_amp": 1.536,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
     }
   ]
 }

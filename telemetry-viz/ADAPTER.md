@@ -4,8 +4,8 @@
 
 | Source | Path | Badge | Default |
 |---|---|---|---|
-| **CELL1 single** | `data/cell1-single/` from `2026-09-11-20.54-storage.dendrite-sut` (`mode=full`, `layout=stage1-single-full`) | **CELL1 · single · provisional** | **yes** (when pack present) |
-| **Calibrate** | `data/calibration/` from `2026-09-11-19.41-storage.dendrite-sut` (`mode=calibrate`, `layout=stage1-raidz2-calibrate`) | **CALIBRATE · provisional** | toggle |
+| **CELL1 single** | `data/cell1-single/` (`mode=full`, `layout=stage1-single-full`) | **CELL1 · single · provisional** | **yes** (when pack present) |
+| **Calibrate** | `data/calibration/` (`mode=calibrate`, `layout=stage1-raidz2-calibrate`) | **CALIBRATE · provisional** | toggle |
 | **Simulator (Stage 1)** | `data/stage1/` + `catalog.json` (cells 0–12; cell0/1 alias calibrate/cell1) | **SIM · … · provisional** | toggle + cell chip grid |
 | **DEMO** | `js/demoTelemetry.js` | **DEMO · provisional** | fallback |
 
@@ -13,7 +13,7 @@
 
 **Policy:** do **not** ingest in-flight STO slices — cell seal only.
 
-**Schema:** field meanings follow lab `docs/result-schema.md`. Packs are sanitized projections (SN labels only).
+**Schema:** field meanings follow the result schema. Packs are sanitized projections (SN labels only).
 
 ---
 
@@ -58,7 +58,7 @@ Bases: `N5Calibration.PACKS.cell1` · `N5Calibration.PACKS.calibrate` · `N5Cali
 
 ## result.json (schema-aligned)
 
-Canonical table: `docs/result-schema.md`. Viz-relevant top-level keys used by the pack:
+Viz-relevant top-level keys used by the pack:
 
 | key | example | viz use |
 |---|---|---|
@@ -74,7 +74,7 @@ Canonical table: `docs/result-schema.md`. Viz-relevant top-level keys used by th
 | `tests.<case>.rails.steadiness` | plateau proof | optional HUD (incomplete ⇒ provisional) |
 | `tests.<case>.thermal` | — | **cell 2+** when present |
 
-Labels: drives are **SN1..SN4** (`campaign/topology-4wide.json` maps label → nvme → PCI/root port).
+Labels: drives are **SN1..SN5** (or OSDISK when the ×4 seat is not a pool member).
 Deprecated protocol-A runs must not be charted.
 
 ---
@@ -101,7 +101,7 @@ Rebuild:
 ```bash
 python3 scripts/build-calibration-pack.py   # calibrate defaults
 python3 scripts/build-calibration-pack.py \
-  --result-dir results/2026-09-11-20.54-storage.dendrite-sut \
+  --result-dir <sealed-cell> \
   --out site/telemetry-viz/data/cell1-single \
   --profile cell1-single
 ```

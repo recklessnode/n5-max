@@ -2,18 +2,17 @@
 """
 Build sanitized telemetry-viz pack from a sealed cell.
 
-Default (calibrate):
-  Source: results/2026-09-11-19.41-storage.dendrite-sut/
-  Output: site/telemetry-viz/data/calibration/{meta.json,telemetry.min.json}
+  python3 scripts/build-calibration-pack.py \
+    --result-dir <sealed-cell> \
+    --out site/telemetry-viz/data/calibration \
+    --profile calibrate
 
-Cell1 single (example):
-  python3 scripts/build-calibration-pack.py \\
-    --result-dir results/2026-09-11-20.54-storage.dendrite-sut \\
-    --out site/telemetry-viz/data/cell1-single \\
-    --profile cell1-single
+<sealed-cell> is a lab result directory (must contain DONE, result.json,
+telemetry-1hz.csv). Do not write that path, a hostname, or a result_dir
+into the pack: source_cell is the public layout id.
 
-Aligned with docs/result-schema.md. Public pack uses SN labels only
-(no full disk paths / host / harness). NOT a story promote.
+Public pack uses SN labels only (no full disk paths / host / harness /
+result directories). NOT a story promote.
 """
 from __future__ import annotations
 
@@ -25,7 +24,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CELL = ROOT / "results" / "2026-09-11-19.41-storage.dendrite-sut"
 DEFAULT_OUT = ROOT / "site" / "telemetry-viz" / "data" / "calibration"
 
 # Array seats (4× Gen4×1); os-x4 idle unless member maps there.
@@ -134,6 +132,13 @@ def detect_profile(result: dict) -> str:
     if n <= 1:
         return "cell1-single"
     return "calibrate"
+
+
+def _public_protocol(protocol):
+    """Drop parenthetical lab doc paths from a protocol string."""
+    if not isinstance(protocol, str):
+        return protocol
+    return re.sub(r"\s*\(docs/[^)]+\)", "", protocol).strip()
 
 
 def profile_meta(profile: str, result: dict, source_cell: str) -> dict:
@@ -584,23 +589,24 @@ def build_pack(cell: Path, out: Path, profile: str | None = None):
 
     chapters = build_chapters(result, windows, t0_ms, last_ms, profile, active_roles)
     pmeta = profile_meta(profile, result, cell.name)
-    source_cell = cell.name
+    # Public identity only: the layout already published on the results page. Never the result directory.
+    source_cell = result.get("layout") or pmeta["mode_key"]
 
     meta = {
         "schema": pmeta["schema"],
-        "result_schema": "docs/result-schema.md",
+        "result_schema": "result-schema",
         "result_schema_note": (
-            "Pack reverse-mapped from sealed cell + docs/result-schema.md; "
-            "public pack uses SN labels only (no full disk paths)."
+            "Pack reverse-mapped from a sealed cell; "
+            "public pack uses SN labels only (no full disk paths, hosts, or result directories)."
         ),
         "playback_role": pmeta["playback_role"],
         "source_cell": source_cell,
-        "host": "sut",  # redact real hostname for promote-safe pack
+        "host": "sut",  # generic; never the lab hostname
         "suite": result.get("suite"),
         "mode": result.get("mode"),
         "layout": result.get("layout"),
         "primarycache": (result.get("params") or {}).get("primarycache"),
-        "protocol": (result.get("params") or {}).get("protocol"),
+        "protocol": _public_protocol((result.get("params") or {}).get("protocol")),
         "protocol_label": pmeta["protocol_label"],
         "playback_badge": pmeta["playback_badge"],
         "story_sealed": False,
@@ -679,7 +685,7 @@ def build_pack(cell: Path, out: Path, profile: str | None = None):
                 "platform.*",
             ],
             "hwmon_joined": has_hwmon,
-            "sensor_schema": "docs/sensor-schema.md",
+            "sensor_schema": "sensor-schema",
         },
         "chapters": chapters,
         "cell2_fields_todo": {
@@ -733,19 +739,36 @@ def build_pack(cell: Path, out: Path, profile: str | None = None):
         f"ticks={len(ticks)} nActive={len(active_roles)} roles={active_roles} hwmon={has_hwmon}"
     )
 
-    # Sanitize checks
+    # Sanitize checks — the whole pack, including source_cell (a previous hole: only
+    # members/vdevs/chapters were scanned, so the result directory was written through).
     meta_obj = json.loads((out / "meta.json").read_text())
-    tick_blob = (out / "telemetry.min.json").read_text()[:50000]
-    scan = (
-        json.dumps(meta_obj.get("members"))
-        + json.dumps(meta_obj.get("vdevs"))
-        + json.dumps(meta_obj.get("os_seat"))
-        + json.dumps(meta_obj.get("chapters"))
-        + tick_blob
-    )
-    for bad in ("by-id", "Lexar_SSD", "/dev/disk", "dendrite"):
-        if bad in scan:
-            raise SystemExit(f"SANITIZE FAIL: found {bad!r} in pack payloads")
+    tick_blob = (out / "telemetry.min.json").read_text()
+    assert_pack_public(meta_obj, tick_blob)
+    return meta_obj
+
+
+# Generic leak patterns only — this file is promoted, so it must not name a real
+# host, serial, or the private repo. Named-host checks live in the lab-only test.
+PACK_LEAK = re.compile(
+    r"(?i)("
+    r"results/"
+    r"|\bby-id\b"
+    r"|/dev/disk"
+    r"|drives\.local"
+    r"|Lexar_SSD"
+    r"|\b[a-z0-9._-]+-sut\b"
+    r"|\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b"
+    r")"
+)
+# Result directories look like YYYY-MM-DD-HH.MM-suite.<host>
+RESULT_DIR_NAME = re.compile(r"\b\d{4}-\d{2}-\d{2}-\d{2}\.\d{2}-[a-z0-9._-]+\b", re.I)
+
+
+def assert_pack_public(meta_obj, tick_blob=""):
+    blob = json.dumps(meta_obj) + tick_blob
+    m = PACK_LEAK.search(blob) or RESULT_DIR_NAME.search(blob)
+    if m:
+        raise SystemExit(f"SANITIZE FAIL: found {m.group(0)!r} in pack payloads")
     if meta_obj.get("host") not in (None, "sut"):
         raise SystemExit(f"SANITIZE FAIL: host must be generic 'sut', got {meta_obj.get('host')!r}")
     if meta_obj.get("harness_commit") not in (None, "redacted"):
@@ -754,7 +777,10 @@ def build_pack(cell: Path, out: Path, profile: str | None = None):
         )
     if meta_obj.get("story_sealed") is not False:
         raise SystemExit("SANITIZE FAIL: story_sealed must be false")
-    return meta_obj
+    sc = meta_obj.get("source_cell")
+    layout = meta_obj.get("layout")
+    if sc and layout and sc != layout:
+        raise SystemExit(f"SANITIZE FAIL: source_cell must be the public layout id, got {sc!r}")
 
 
 def main():
@@ -762,8 +788,8 @@ def main():
     ap.add_argument(
         "--result-dir",
         type=Path,
-        default=DEFAULT_CELL,
-        help="Sealed cell directory (must contain DONE, result.json, telemetry-1hz.csv)",
+        required=True,
+        help="Sealed cell directory (must contain DONE, result.json, telemetry-1hz.csv). Lab-only path; not written into the pack.",
     )
     ap.add_argument(
         "--out",

@@ -84,7 +84,7 @@ STATIC_OK = [
     r"50\s?% fill, idle",
     r"so 100\s?% is the best",  # explorer axis definition
     r"≥2× spread",              # PROVISIONAL label definition
-    r"\b[245]× ?(4 TB|×1|10GbE)",  # drive / port counts (5× 4 TB, 4× ×1, 2×10GbE)
+    r"\b[245]× ?(4 TB|28 TB|×1|10GbE)",  # drive / port counts (5× 4 TB, 5× 28 TB, 4× ×1, 2×10GbE)
 ]
 
 
@@ -97,6 +97,10 @@ class TestNumbersTraceToData(unittest.TestCase):
 
     def test_index_is_current_build(self):
         r = subprocess.run([sys.executable, os.path.join(HERE, "build.py"), "--check"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_report_addendum_is_current(self):
+        r = subprocess.run([sys.executable, os.path.join(HERE, "report_hdd.py"), "--check"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_every_number_span_resolves(self):
@@ -136,7 +140,8 @@ class TestChartsAndExplorer(unittest.TestCase):
         self.assertGreater(n, 30)
 
     def test_every_selectable_config_is_a_result_record(self):
-        sections = {"cold": {"zfs_stage12_cold", "fs_controls_cold"}, "metadata": {"zfs_stage12_metadata"}, "warm": {"fs_controls_warm"}}
+        sections = {"cold": {"zfs_stage12_cold", "fs_controls_cold", "hdd_cold"}, "metadata": {"zfs_stage12_metadata", "hdd_metadata"},
+                    "warm": {"fs_controls_warm"}}
         axes = {a["key"] for a in self.p["explorer"]["axes"]}
         total = 0
         for r in self.p["explorer"]["regimes"]:
@@ -155,10 +160,10 @@ class TestChartsAndExplorer(unittest.TestCase):
                     if v is None:
                         t = D.resolve(DATA, src.rsplit(".", 1)[0])
                         self.assertFalse(t.get("publishable"), f"{src} hidden but publishable")
-                        self.assertIn(c["notes"][k], ("PROVISIONAL", "non-steady"))
+                        self.assertIn(c["notes"][k], ("PROVISIONAL", "non-steady", "unverified"))
                     else:
                         self.assertEqual(v, D.resolve(DATA, src), src)
-        self.assertEqual(total, 28)
+        self.assertEqual(total, 34)
 
     def test_no_free_value_controls_in_source(self):
         page = read_index()
@@ -242,6 +247,109 @@ class TestTypefaces(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, "fonts", d, lic)), f"fonts/{d}/{lic} missing")
 
 
+import report_tokens as RT  # noqa: E402
+
+
+def _lum(hexc):
+    h = hexc.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    ch = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    ch = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in ch]
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+
+
+def contrast(a, b):
+    hi, lo = sorted((_lum(a), _lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def report_colour_drift(page, modes):
+    """Every way the report's colours can drift from css/theme.css, as a list of messages."""
+    fails = []
+    root = {k: v.strip().lower() for k, v in RT.report_root(page).items()}
+    dark = modes["dark"]
+    for k in RT.REPORT_TOKENS:
+        if root.get(k) != dark[k]:
+            fails.append(f"--{k}: report {root.get(k)} != theme dark {dark[k]}")
+    for k, v in RT.REPORT_LOCAL.items():
+        if root.get(k) != v:
+            fails.append(f"--{k}: report {root.get(k)} != {v}")
+    for k in set(root) - set(RT.REPORT_TOKENS) - set(RT.REPORT_LOCAL):
+        fails.append(f"--{k}: report-only token not in theme.css")
+    # Chart SVGs carry literal colours; each must be a theme (dark) colour or the report text ramp.
+    allowed = {v for v in dark.values() if re.fullmatch(r"#[0-9a-f]{6}", v)} | set(RT.REPORT_LOCAL.values())
+    body = re.sub(r"url\(data:[^)]*\)", "", page)
+    for h in sorted({h.lower() for h in re.findall(r"#[0-9a-fA-F]{6}\b", body)} - allowed):
+        fails.append(f"{h}: colour in report not in theme.css")
+    used = set(re.findall(r"var\(--([a-z0-9-]+)", page)) - {"c"}
+    for k in sorted(used - set(root)):
+        fails.append(f"var(--{k}) used but not defined in the report :root")
+    return fails
+
+
+class TestPalette(unittest.TestCase):
+    """One palette: css/theme.css. The self-contained final report inlines it under the same names."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.modes = RT.theme_modes()
+        cls.page = read_index(RT.REPORT)
+
+    def test_series_tokens_in_every_theme_block(self):
+        for mode in ("light", "dark", "auto"):
+            for k in RT.SERIES + ("link", "warn", "bad"):
+                self.assertIn(k, self.modes["_raw"][mode], f"--{k} missing from {mode} block")
+
+    def test_explicit_dark_matches_system_dark(self):
+        self.assertEqual(self.modes["dark"], self.modes["auto"],
+                         "html[data-theme=dark] and the prefers-color-scheme block disagree")
+
+    def test_report_series_colours_match_theme(self):
+        self.assertEqual(report_colour_drift(self.page, self.modes), [])
+        self.assertEqual(RT.main([]), 0, "report :root stale: run scripts/site/report_tokens.py --write")
+
+    def test_drift_is_caught(self):
+        """Negative control: nudging one series colour in the report must fail the check."""
+        bad = self.page.replace("--btrfs:#a78bfa", "--btrfs:#a78bfb", 1)
+        self.assertNotEqual(bad, self.page)
+        self.assertTrue(any("--btrfs" in f for f in report_colour_drift(bad, self.modes)))
+        bad = self.page.replace('fill="#a78bfa"', 'fill="#a78bf0"', 1)
+        self.assertTrue(any("#a78bf0" in f for f in report_colour_drift(bad, self.modes)))
+
+    def test_series_text_contrast(self):
+        """Series colours label text, so each must clear WCAG AA (4.5:1) on its theme background."""
+        for mode in ("light", "dark"):
+            bg = self.modes[mode]["bg"]
+            for k in ("btrfs", "mdadm", "vendor", "raidz2", "control", "series-alt", "link"):
+                with self.subTest(mode=mode, token=k):
+                    self.assertGreaterEqual(contrast(self.modes[mode][k], bg), 4.5)
+
+    def test_chrome_text_contrast(self):
+        """Text-bearing chrome tokens clear AA on the page and on the band/card colours (light DEMO chip was 4.46:1)."""
+        for mode in ("light", "dark"):
+            t = self.modes[mode]
+            for k in ("ink", "ink-soft", "muted", "accent-text", "link", "demo-chip"):
+                for bg in ("bg", "bg-elevated", "surface"):
+                    with self.subTest(mode=mode, token=k, on=bg):
+                        self.assertGreaterEqual(contrast(t[k], t[bg]), 4.5)
+        for k, v in RT.REPORT_LOCAL.items():  # report text ramp, incl. 10.5 px footnotes (was 3.16:1)
+            for bg in ("bg", "surface"):
+                with self.subTest(token=k, on=bg):
+                    self.assertGreaterEqual(contrast(v, self.modes["dark"][bg]), 4.5)
+
+    def test_chart_series_name_tokens(self):
+        """Home-page chart series are theme tokens, and AI charts never borrow a storage-layout colour."""
+        layout = {"raid10", "raidz1", "raidz2", "btrfs", "mdadm", "vendor", "control"}
+        for spec in payload(read_index())["charts"]:
+            for s in spec["series"]:
+                with self.subTest(chart=spec["id"], series=s["label"]):
+                    self.assertRegex(s["color"], r"^--[a-z0-9-]+$")
+                    self.assertIn(s["color"][2:], self.modes["light"])
+                    if spec["id"].startswith("c-ai"):
+                        self.assertNotIn(s["color"][2:], layout)
+
+
 def chrome():
     for c in ("google-chrome", "chromium", "chromium-browser"):
         p = shutil.which(c)
@@ -264,13 +372,52 @@ def run_audit(root):
     return json.loads(html.unescape(m.group(1))) if m else None
 
 
+
+# Generic (no named host) leak scan of the site tree that promote publishes.
+# Named-host / private-repo checks live in the lab-only tests/test_promote_public_scrub.py,
+# because this file is itself promoted.
+_SITE_LEAK = re.compile(
+    r"(?i)(results/\d{4}-\d{2}-\d{2}|\b[a-z0-9._-]+-sut\b|"
+    r"\b\d{4}-\d{2}-\d{2}-\d{2}\.\d{2}-[a-z0-9._-]+\b)"
+)
+_SITE_SKIP = {".png", ".pdf", ".woff", ".woff2", ".ttf", ".otf", ".jpg", ".jpeg", ".gif", ".webp", ".pyc"}
+_SITE_EXCLUDE_ROOT = {"README.md", "pages.workflow.yml"}
+_SITE_EXCLUDE_NAMES = {"test-cases-index.full.json", "test-cases-index.public.json"}
+
+
+class TestPromotedSiteHasNoLabLeaks(unittest.TestCase):
+    def test_site_tree_has_no_result_dirs_or_sut_hosts(self):
+        found = []
+        for dirpath, dirnames, filenames in os.walk(ROOT):
+            dirnames[:] = [d for d in dirnames if d not in {"__pycache__", "node_modules"}]
+            for name in filenames:
+                path = os.path.join(dirpath, name)
+                rel = os.path.relpath(path, ROOT)
+                if rel in _SITE_EXCLUDE_ROOT or name in _SITE_EXCLUDE_NAMES:
+                    continue
+                if os.path.splitext(name)[1].lower() in _SITE_SKIP:
+                    continue
+                try:
+                    text = open(path, encoding="utf-8").read()
+                except (UnicodeDecodeError, OSError):
+                    continue
+                hits = sorted(set(_SITE_LEAK.findall(text)))
+                # findall with a group returns the group; flatten
+                flat = []
+                for h in hits:
+                    flat.append(h if isinstance(h, str) else h[0])
+                if flat:
+                    found.append(f"{rel}: {flat}")
+        self.assertEqual(found, [], "site/ still contains result directories or SUT hostnames")
+
+
 @unittest.skipUnless(chrome(), "headless Chrome not installed")
 class TestBrowserAudit(unittest.TestCase):
     def test_audit_passes(self):
         res = run_audit(ROOT)
         self.assertIsNotNone(res, "selftest did not run")
         self.assertTrue(res["ok"], res["fails"])
-        self.assertEqual(res["checked"]["explorer_configs"], 28)
+        self.assertEqual(res["checked"]["explorer_configs"], 34)
         self.assertGreater(res["checked"]["static_points"], 30)
 
     def test_audit_catches_a_slider(self):
