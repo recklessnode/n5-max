@@ -113,9 +113,9 @@
 
   /* 1 · BRAND LAYER: Reckless Systems, light. Brand book "Reckless Systems · Colour tokens · light". */
   --brand-page: #ffffff;            /* brand bg */
-  --brand-band: #f6f6f6;            /* brand surface: alternate bands, table heads, wells */
+  --brand-band: #edf5f6;            /* brand surface: alternate bands, table heads, wells */
   --brand-card: #ffffff;            /* cards sit white on the page and on bands, with a border */
-  --brand-border: #e0e0e0;          /* brand border */
+  --brand-border: #c6d1d2;          /* brand border */
   --brand-border-subtle: #ebebeb;
   --brand-text: #2b2b2b;            /* brand text, charcoal, 14.16:1 */
   --brand-text-soft: #444444;       /* 9.74:1 */
@@ -160,7 +160,7 @@
   --model-4: #0369a1;
   --model-5: #9f1239;
   --grid: #ebebeb;
-  --link: var(--brand-secondary-text);
+  --link: #23666b;
   --st-pending: #9a948a;
   --st-running: #3b82f6;
   --st-passed: #16a34a;
@@ -244,10 +244,10 @@ html[data-theme="dark"] {
   color-scheme: dark;
 
   /* 1 · BRAND LAYER: Reckless Systems, dark. */
-  --brand-page: #1c1c1c;
-  --brand-band: #212121;
+  --brand-page: #121a1b;
+  --brand-band: #1c2728;
   --brand-card: #262626;
-  --brand-border: #3a3a3a;
+  --brand-border: #384647;
   --brand-border-subtle: #303030;
   --brand-text: #e6e6e6;
   --brand-text-soft: #cfcfcf;
@@ -255,11 +255,11 @@ html[data-theme="dark"] {
   --brand-faint: #6e6e6e;
   --brand-secondary: #d08a55;
   --brand-secondary-text: #d08a55;
-  --brand-on-secondary: #1c1c1c;
+  --brand-on-secondary: #121a1b;
   --brand-secondary-rgb: 208, 138, 85;
   --brand-text-rgb: 230, 230, 230;
-  --brand-nav: rgba(28, 28, 28, 0.9);
-  --brand-inverse: #1c1c1c;
+  --brand-nav: rgba(18, 26, 27, 0.9);
+  --brand-inverse: #121a1b;
   --brand-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.4);
   --brand-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.45);
   --brand-chart-1: #d08a55;
@@ -291,7 +291,7 @@ html[data-theme="dark"] {
   --model-4: #7dd3fc;
   --model-5: #fca5a5;
   --grid: #333333;
-  --link: var(--brand-secondary-text);
+  --link: #5ba8ad;
   --st-pending: #8b95a0;
   --st-running: #60a5fa;
   --st-passed: #4ade80;
@@ -317,10 +317,10 @@ html[data-theme="dark"] {
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]):not([data-theme="dark"]) {
     color-scheme: dark;
-    --brand-page: #1c1c1c;
-    --brand-band: #212121;
+    --brand-page: #121a1b;
+    --brand-band: #1c2728;
     --brand-card: #262626;
-    --brand-border: #3a3a3a;
+    --brand-border: #384647;
     --brand-border-subtle: #303030;
     --brand-text: #e6e6e6;
     --brand-text-soft: #cfcfcf;
@@ -328,11 +328,11 @@ html[data-theme="dark"] {
     --brand-faint: #6e6e6e;
     --brand-secondary: #d08a55;
     --brand-secondary-text: #d08a55;
-    --brand-on-secondary: #1c1c1c;
+    --brand-on-secondary: #121a1b;
     --brand-secondary-rgb: 208, 138, 85;
     --brand-text-rgb: 230, 230, 230;
-    --brand-nav: rgba(28, 28, 28, 0.9);
-    --brand-inverse: #1c1c1c;
+    --brand-nav: rgba(18, 26, 27, 0.9);
+    --brand-inverse: #121a1b;
     --brand-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.4);
     --brand-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.45);
     --brand-chart-1: #d08a55;
@@ -362,7 +362,7 @@ html[data-theme="dark"] {
     --model-4: #7dd3fc;
     --model-5: #fca5a5;
     --grid: #333333;
-    --link: var(--brand-secondary-text);
+    --link: #5ba8ad;
     --st-pending: #8b95a0;
     --st-running: #60a5fa;
     --st-passed: #4ade80;

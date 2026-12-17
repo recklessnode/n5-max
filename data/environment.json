@@ -1,0 +1,6 @@
+{
+ "about": "Software versions of record. image: campaign/environment-baseline.json. host and clients: the kernel recorded in the hard-drive and network run files under results/.",
+ "image": "Fedora 43 live image, Linux 7.2.4-100.fc43, OpenZFS 2.4.4, fio 3.40, ROCm 10.0.0, Mesa 25.3.6 (RADV), glslc 2026.1, llama.cpp 7cf1c54",
+ "host": "The N5 MAX under Proxmox VE, Linux 7.0.2-6-pve",
+ "clients": "Linux 7.0.0-43-generic and 5.15.0-203-generic"
+}

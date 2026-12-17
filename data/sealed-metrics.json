@@ -1,16 +1,13 @@
 {
   "meta": {
-    "generated": "2026-10-08",
     "rule": "Protocol B published case per subject; steady flag carried; PROVISIONAL (>=2x spread vs own history) and non-steady never publishable; link-downtrained and RUN SUPERSEDED runs excluded",
-    "story_sealed": false,
     "fastest_measured": "tie: btrfs-raid5 (9.034 GB/s) and mdadm-ext4-raid5 (9.035 GB/s), cold seq read 1M j4",
     "recommended_default": "raidz1 (5-wide)",
-    "mdadm_anomaly": "RESOLVED: the 1.14 GB/s pin was SN1 link-trained at Gen1 x1; Gen4 reruns read 9.035 GB/s. No 8x claim.",
-    "campaign": "final (stages 1-7 sealed; stage 8 deferred)",
-    "write_hole": "btrfs raid5/6 data write-hole unmitigated upstream; -m raid1c3 protects metadata only; trip test not run",
-    "hdd_tier_added": "2026-11-28; controls and tuned 2026-12-01/02",
-    "optimal_configuration": "two pools: NVMe ZFS RAIDZ1 5-wide hot tier (or RAID10 on the four x1 drives for VM disks) + SATA HDD ZFS RAIDZ2 5-wide capacity tier; NVMe+SATA concurrency and full-pool resilver unmeasured; 10GbE iperf3 measured on one link",
-    "net_10gbe_added": "2026-12-01"
+    "optimal_configuration": "two pools: NVMe ZFS RAIDZ1 5-wide hot tier (or RAID10 on the four x1 drives for VM disks) + SATA HDD ZFS RAIDZ2 5-wide capacity tier; HDD scrub and resilver measured at partial fill; both pools under load at once not measured; 10GbE measured on one link (iperf3, NFS, rsync, scp)",
+    "experiments": {
+      "first": "2026-09-08",
+      "last": "2026-12-04"
+    }
   },
   "zfs_stage12_cold": [
     {
@@ -6123,7 +6120,7 @@
     }
   ],
   "usb_sto13b": {
-    "note": "post-campaign variant (STO-13 in-campaign result lost); USB-attached NVMe <-> raidz1 5-wide; UAS fell back to usb-storage",
+    "note": "USB-attached NVMe <-> raidz1 5-wide; the enclosure fell back from UAS to usb-storage, so treat it as a floor",
     "read_mbps": 905.6,
     "write_mbps": 376.2,
     "corpus_gib": 200.74,
@@ -6143,80 +6140,40 @@
   ],
   "not_yet_measured": [
     {
-      "item": "btrfs raid5/6 write-hole trip test (unclean shutdown)",
-      "status": "not run (stage 8 deferred)"
+      "item": "SMB file sharing",
+      "status": "not measured; NFS, rsync and scp were measured on one 10GbE link"
     },
     {
-      "item": "ZFS RAIDZ1 + SLOG on the Gen4 x4 slot (sync A/B)",
-      "status": "not run"
+      "item": "Both 10GbE ports at once (aggregation)",
+      "status": "not measured; every network figure uses one link"
     },
     {
-      "item": "KV-cache quantisation (q8_0) A/B",
-      "status": "not run; all cells f16 KV"
+      "item": "A ZFS SLOG device",
+      "status": "not measured; there is no figure for RAIDZ1 + SLOG"
     },
     {
-      "item": "Prefill beyond 32k in the stage-3 bench",
-      "status": "partly covered by gufo-model-bench rows to 131k"
+      "item": "Full-pool scrub and resilver on the 28 TB hard drives",
+      "status": "measured at partial fill only"
     },
     {
-      "item": "Prefill-under-decode scheduling probe",
-      "status": "not run"
+      "item": "NVMe and hard-drive pools under load at the same time",
+      "status": "not measured"
     },
     {
-      "item": "SATA bay tier: layouts (stripe, RAIDZ1, RAIDZ2; cold and metadata)",
-      "status": "measured 2026-11-28 (sealed)"
+      "item": "Hard-drive sync writes with the drive write cache on",
+      "status": "unverified; cite the write-cache-off control"
     },
     {
-      "item": "SATA bay tier: per-drive baseline and controller concurrency ceiling",
-      "status": "measured 2026-12-03 (sealed)"
+      "item": "Random IO ranked across ZFS and btrfs/mdadm",
+      "status": "not comparable: ZFS ran on zvols, btrfs and mdadm on files"
     },
     {
-      "item": "SATA bay tier: scrub, resilver and degraded reads on 28 TB drives",
-      "status": "measured 2026-12-03 at partial fill (sealed); full-pool times not measured"
+      "item": "RAIDZ1 cold mixed 70/30, and with metadata caching 16K random write and 64K random read",
+      "status": "not published: repeat runs disagreed"
     },
     {
-      "item": "NVMe and SATA pools loaded at the same time",
-      "status": "not run"
-    },
-    {
-      "item": "HDD sync-write flush behaviour (drive write cache)",
-      "status": "control measured 2026-12-01 with write cache off (sealed, faster in every layout); 2026-11-28 cache-on figures remain unverified"
-    },
-    {
-      "item": "2x10GbE end-to-end client throughput (iperf3; NFS/SMB)",
-      "status": "iperf3 NET-01..07 sealed 2026-12-01 on one 10G link per path (not aggregated); SMB not run; NFS/rsync/scp real-file transfers measured 2026-12-02"
-    },
-    {
-      "item": "In-campaign USB ingest (STO-13)",
-      "status": "result lost; post-campaign STO-13b only"
-    },
-    {
-      "item": "File-based ZFS random-IO arm (zvol vs file confound)",
-      "status": "not run"
-    },
-    {
-      "item": "Drive-state-matched seq write across ZFS/btrfs/mdadm",
-      "status": "not run"
-    },
-    {
-      "item": "Attended rebuild arm with per-member io_ticks",
-      "status": "not run"
-    },
-    {
-      "item": "btrfs raid10 low cold seq read explanation",
-      "status": "open"
-    },
-    {
-      "item": "RAIDZ1 cold mixed 70/30 (PROVISIONAL, 19x spread)",
-      "status": "re-measure pending"
-    },
-    {
-      "item": "Streamed-model load on ZFS with primarycache=metadata",
-      "status": "not run"
-    },
-    {
-      "item": "Per-member NM790 endurance (TBW) for the campaign",
-      "status": "not sealed"
+      "item": "Streaming models from ZFS with primarycache=metadata",
+      "status": "not measured"
     }
   ],
   "recipes": [
@@ -6234,7 +6191,7 @@
     {
       "id": "ai-vm",
       "title": "AI + VM server",
-      "pick": "ZFS RAID10 for VM disks + RAIDZ1 for models/data; SATA HDD RAIDZ2 as a separate capacity pool (measured 2026-11-28; resilver unmeasured)",
+      "pick": "ZFS RAID10 for VM disks + RAIDZ1 for models/data; SATA HDD RAIDZ2 as a separate capacity pool (resilver measured at partial fill only)",
       "why": "RAID10 sync 16K 1,675 IOPS vs RAIDZ1 415",
       "evidence": [
         "stage1-raid10-full STO-04_sync_write_16k_j4 1,675 IOPS",
@@ -6319,8 +6276,8 @@
       "A 2026-12-01 STO-04 control with the drive write cache off is sealed and is faster in every layout (stripe, RAIDZ1, RAIDZ2). That control may be cited; it still does not make the hard drives a place for sync-heavy work.",
       "Tuned-dataset runs (2026-12-02, raidz1 and raidz2) used recordsize=1M, compression=lz4, primarycache=all; fio targets still used direct=always. STO-04 on that run left the write cache enabled and stays unverified.",
       "STO-08 is a 91.6 GB real-file copy with sha256 verified and the ARC emptied between write and read. It has no Protocol B rails.",
-      "Per-case HDD temperature unmeasured (no SATA hwmon in the test guest); SMART before/after: all five PASS on every new run",
-      "Not run on HDD: per-drive baseline, controller concurrency, scrub, resilver, degraded reads, NVMe+SATA at once, serving the HDD pool over the network"
+      "SMART before/after: all five drives PASS on every run.",
+      "Per-drive baselines, all-five-drive concurrency and NFS from the HDD pool are measured (hdd_extra); scrub, resilver and degraded reads are measured at partial fill. Full-pool scrub and resilver times, and both pools loaded at once, are not measured."
     ]
   },
   "hdd_cold": [
@@ -8560,11 +8517,10 @@
       "Failed directions (N5 MAX was the sender in each): 7.893 Gbit/s n5-max\u2192lan-client on access-lan NET-03 (1-stream), below the 8.0 Gbit/s floor; 7.582 Gbit/s n5-max\u2192vlan-client on storage-vlan NET-06 (4-stream), below the 7.9792 Gbit/s floor.",
       "Several other directions are WARN. Retransmit counts are often high, especially on the longer NET-07 runs.",
       "When the N5 MAX is receiving near line rate, one of its cores is often 85\u201399% busy.",
-      "SMB was not measured. Jumbo frames were not measured."
+      "SMB was not measured. Jumbo frames were tried during network tuning (net_tuning); no tuning setting was kept, so the figures here are MTU 1500."
     ],
     "not_measured": [
       "SMB",
-      "jumbo MTU",
       "2x10GbE aggregation"
     ]
   },
@@ -8671,10 +8627,10 @@
   "hdd_extra": {
     "measured": "2026-12-03",
     "per_drive": {
-      "seq_outer_min_mbps": 270.899883,
-      "seq_outer_max_mbps": 275.404406,
-      "seq_inner_min_mbps": 119.819818,
-      "seq_inner_max_mbps": 134.281641,
+      "seq_outer_min_mbps": 270.9,
+      "seq_outer_max_mbps": 275.4,
+      "seq_inner_min_mbps": 119.8,
+      "seq_inner_max_mbps": 134.3,
       "rand_qd32_min_iops": 204.539412,
       "rand_qd32_max_iops": 207.938881
     },

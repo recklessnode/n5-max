@@ -337,9 +337,8 @@
           '<span class="demo-chip calibrate-chip">CALIBRATE · provisional</span>';
       } else {
         notes.innerHTML =
-          'RAIDZ1 seq read <strong>6.02 GB/s</strong> · amp <strong>1.375×</strong> · ' +
-          '×1 ceiling <strong>1.97</strong> · NM790@×1 ≈ <strong>1.81</strong>. ' +
-          'Playback below is <strong>synthetic DEMO</strong> shaped toward those ceilings.';
+          'Playback below is <strong>synthetic DEMO</strong> data, not a measurement. ' +
+          'Measured figures are on the <a href="../">results page</a>.';
       }
     }
   }

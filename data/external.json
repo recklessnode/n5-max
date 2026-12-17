@@ -1,0 +1,41 @@
+{
+  "about": "Figures published by others: rated specifications and other people's benchmark results. Copied as published, with source and conditions. Not measured or verified by us. Retrieved 2026-12-17 unless a record says otherwise.",
+  "retrieved": "2026-12-17",
+  "specs": [
+    {"id": "pcie4-x4", "value": 7.877, "unit": "GB/s", "what": "PCIe Gen4 x4 link, per direction, after 128b/130b encoding (protocol overhead not deducted)",
+     "source": "PCI Express (Wikipedia), bandwidth table", "url": "https://en.wikipedia.org/wiki/PCI_Express"},
+    {"id": "pcie4-x1", "value": 1.969, "unit": "GB/s", "what": "PCIe Gen4 x1 link, per direction, after 128b/130b encoding (protocol overhead not deducted)",
+     "source": "PCI Express (Wikipedia), bandwidth table", "url": "https://en.wikipedia.org/wiki/PCI_Express"},
+    {"id": "nm790-read", "value": 7400, "unit": "MB/s", "what": "Lexar NM790 4TB rated sequential read (\"up to\", vendor internal testing)",
+     "source": "Lexar NM790 product sheet, 10/2024", "url": "https://resources.lexar.com/download/1048/documents/13165/lexar-productsheet-ssd-nm790-en-202410.pdf"},
+    {"id": "nm790-write", "value": 6500, "unit": "MB/s", "what": "Lexar NM790 4TB rated sequential write (\"up to\", vendor internal testing)",
+     "source": "Lexar NM790 product sheet, 10/2024", "url": "https://resources.lexar.com/download/1048/documents/13165/lexar-productsheet-ssd-nm790-en-202410.pdf"},
+    {"id": "st28000nm000c-sustained", "value": 190, "unit": "MB/s", "what": "Max sustained transfer (OD) printed in Seagate's Exos Recertified data sheet, the same figure for every capacity",
+     "source": "Seagate Exos Recertified data sheet (recertified-drive rating)", "url": "https://www.seagate.com/content/dam/seagate/en/content-fragments/products/datasheets/exos-recertified/exos-recertified-1--en_US.pdf"},
+    {"id": "lpddr5x-bandwidth", "value": 256, "unit": "GB/s", "what": "Peak memory bandwidth from the vendor's figures: 8000 MT/s default x 256-bit bus / 8",
+     "source": "Minisforum N5 MAX product pages as archived 2026-09-11 (8000 MT/s default, 256-bit)", "url": "https://store.minisforum.com/products/minisforum-n5-max-ai-nas"}
+  ],
+  "llm_sources": [
+    {"id": "kyuz0", "name": "kyuz0, AMD Strix Halo Toolboxes (legacy llama-bench results)", "url": "https://kyuz0.github.io/amd-strix-halo-toolboxes/",
+     "machine": "Framework Desktop, Ryzen AI Max+ 395, 128 GB (per the page header)",
+     "conditions": "llama-bench pp512/tg128, -ngl 99, fa 1, mmap 0; Fedora 43, llama.cpp build 9187; published 2026-05-18"},
+    {"id": "vulkan-board", "name": "llama.cpp discussion #10879, Vulkan scoreboard", "url": "https://github.com/ggml-org/llama.cpp/discussions/10879",
+     "machine": "\"AMD Ryzen AI Max+ 300 Series\" row (machine, memory and driver not stated)",
+     "conditions": "llama-bench -ngl 100, fa 1 row, llama.cpp commit fb4b273"},
+    {"id": "apple-board", "name": "llama.cpp discussion #4167, Apple Silicon summary table", "url": "https://github.com/ggml-org/llama.cpp/discussions/4167",
+     "machine": "Apple M5 Max, 40-core GPU (the chip in the 128 GB Mac Studio; the row does not state memory size)",
+     "conditions": "llama-bench -p 512 -n 128 -ngl 99 (fa not set), llama.cpp commit c1d0e7a"},
+    {"id": "dgx-spark", "name": "llama.cpp DGX Spark benchmarks", "url": "https://github.com/ggml-org/llama.cpp/blob/master/benches/dgx-spark/dgx-spark.md",
+     "machine": "NVIDIA DGX Spark (GB10, 128 GB)",
+     "conditions": "llama-bench pp2048/tg32, ub 2048: a different test from ours, so not tabled here"}
+  ],
+  "llm": [
+    {"id": "kyuz0-oss20-rocm", "src": "kyuz0", "model": "gpt-oss-20b-mxfp4", "label": "Framework Desktop", "backend": "ROCm 7.2.3", "pp512": 1786.17, "tg128": 73.05},
+    {"id": "kyuz0-oss20-radv", "src": "kyuz0", "model": "gpt-oss-20b-mxfp4", "label": "Framework Desktop", "backend": "Vulkan RADV", "pp512": 1692.49, "tg128": 79.78},
+    {"id": "kyuz0-oss120-rocm", "src": "kyuz0", "model": "gpt-oss-120b-mxfp4", "label": "Framework Desktop", "backend": "ROCm 7.2.3", "pp512": 625.58, "tg128": 51.81},
+    {"id": "kyuz0-oss120-radv", "src": "kyuz0", "model": "gpt-oss-120b-mxfp4", "label": "Framework Desktop", "backend": "Vulkan RADV", "pp512": 719.91, "tg128": 56.61},
+    {"id": "kyuz0-llama2-rocm", "src": "kyuz0", "model": "llama2-7b-q4-0", "label": "Framework Desktop", "backend": "ROCm 7.2.3", "pp512": 1545.36, "tg128": 50.59},
+    {"id": "board-llama2-vulkan", "src": "vulkan-board", "model": "llama2-7b-q4-0", "label": "Ryzen AI Max+ 300 (scoreboard)", "backend": "Vulkan", "pp512": 1704.3, "tg128": 54.38},
+    {"id": "apple-llama2-m5max", "src": "apple-board", "model": "llama2-7b-q4-0", "label": "Apple M5 Max (40-core GPU)", "backend": "Metal", "pp512": 3219.99, "tg128": 119.92}
+  ]
+}
