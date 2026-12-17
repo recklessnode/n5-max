@@ -35,7 +35,7 @@
     return c && c.charAt(0) === "-" ? css(c, "#808080") : c;
   }
 
-  var MONO = '"Intel One Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+  var MONO = css("--mono", "monospace");
 
   function fmt(v, unit) {
     if (v === null || v === undefined) return "not plotted";
@@ -78,6 +78,17 @@
     };
     if (spec.max) valAxis.max = spec.max;
     var catAxis = { ticks: { color: css("--ink-soft", "#333"), font: { size: 12 } }, grid: { display: false } };
+    catAxis.ticks.autoSkip = false;
+    if (horizontal) {
+      catAxis.ticks.callback = function (value) {
+        var label = this.getLabelForValue(value);
+        var split = label.lastIndexOf(" ");
+        if (this.chart.width < 400 && label.length > 14 && split > 0) {
+          return [label.slice(0, split), label.slice(split + 1)];
+        }
+        return label;
+      };
+    }
     opts.indexAxis = horizontal ? "y" : "x";
     opts.scales = horizontal ? { x: valAxis, y: catAxis } : { x: catAxis, y: valAxis };
     if (spec.type === "line") {
@@ -89,13 +100,15 @@
         labels: spec.labels.slice(),
         datasets: spec.series.map(function (s) {
           var c = col(s.color);
+          // Keep lighter write bars legible against the plot in both themes.
+          var outline = s.color.endsWith("-soft") ? col(s.color.slice(0, -5)) : null;
           return {
             label: s.label,
             data: s.values.slice(),
-            backgroundColor: spec.type === "line" ? c : c + "e6",
-            borderColor: c,
+            backgroundColor: c,
+            borderColor: outline || c,
             borderRadius: spec.type === "line" ? 0 : 3,
-            borderWidth: spec.type === "line" ? 2 : 0,
+            borderWidth: spec.type === "line" ? 2 : (outline ? 2 : 0),
             pointRadius: 3,
             spanGaps: false,
           };
@@ -331,7 +344,25 @@
     }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
 
+  // Scale each column independently from its visible, traced values.
+  function dataBars(cells) {
+    var values = Array.from(cells, function (cell) {
+      var metric = cell.querySelector(".m");
+      return metric ? Number(metric.textContent.replace(/,/g, "")) : NaN;
+    });
+    var peak = Math.max.apply(null, values);
+    if (!(peak > 0)) return;
+    cells.forEach(function (cell, i) {
+      cell.style.setProperty("--length", (values[i] / peak * 100) + "%");
+    });
+  }
+
   function main() {
+    dataBars(document.querySelectorAll(".readout dl div"));
+    document.querySelectorAll("#competitive table").forEach(function (table) {
+      dataBars(table.querySelectorAll("td:nth-child(3)"));
+      dataBars(table.querySelectorAll("td:nth-child(4)"));
+    });
     if (typeof Chart === "undefined") return;
     Chart.defaults.font.family = '"Ubuntu", "Segoe UI", system-ui, sans-serif';
     Chart.defaults.color = css("--muted", "#666");

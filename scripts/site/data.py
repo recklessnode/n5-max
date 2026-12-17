@@ -17,9 +17,24 @@ class LookupError_(Exception):
     pass
 
 
+# Sibling data files merged in under their own key. They are not sealed lab results:
+#   external    published figures from other sources (rated specs, other machines' benchmarks), each with its URL
+#   environment software versions the tests ran under
+#   page        when the page was generated (UTC date and Bitcoin block height), written by scripts/site/stamp.py
+SIBLINGS = {"external": os.path.join(ROOT, "data", "external.json"), "page": os.path.join(ROOT, "data", "page-stamp.json"),
+            "environment": os.path.join(ROOT, "data", "environment.json")}
+
+
 def load():
     with open(DATA_PATH, encoding="utf-8") as fh:
-        return json.load(fh)
+        data = json.load(fh)
+    for key, path in SIBLINGS.items():
+        if key in data:
+            raise LookupError_(f"sealed-metrics.json already has a {key!r} key")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                data[key] = json.load(fh)
+    return data
 
 
 def _tokens(path):
@@ -86,10 +101,17 @@ def fmt_number(v, kind):
         if float(v) != int(v):
             raise LookupError_(f"non-integer {v} for {kind}")
         return f"{int(v):,}"
+    if kind == "id":  # identifiers such as a block height: digits only, no separators
+        if float(v) != int(v):
+            raise LookupError_(f"non-integer {v} for id")
+        return str(int(v))
     if kind == "toks":
         s = repr(float(v))
         dec = s.split(".")[1] if "." in s else ""
-        return f"{v:,.2f}" if len(dec) > 2 else _plain(v)
+        if len(dec) > 2:
+            return f"{v:,.2f}"
+        ip = int(abs(float(v))) * (1 if float(v) >= 0 else -1)
+        return f"{ip:,}" + ("." + dec if dec and dec != "0" else "")  # published precision, same separators
     if kind == "s":
         if float(v) == int(v):
             return f"{int(v):,}"

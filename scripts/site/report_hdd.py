@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the SATA hard-drive addendum (section 11) into report/index.html from data/sealed-metrics.json.
+"""Write the SATA hard-drive addendum (section 10) into report/index.html from data/sealed-metrics.json.
 
 The final report of 2026-10-08 is a frozen print edition with typed figures. The addendum is not: every figure in it is
 read from data/sealed-metrics.json (hdd_metadata, hdd_cold, zfs_stage12_*, hdd_tier) through the same resolver the
@@ -20,7 +20,7 @@ import data as D  # noqa: E402
 REPORT = os.path.join(D.ROOT, "report", "index.html")
 DATA = D.load()
 START, END = "<!-- hdd-addendum:start -->", "<!-- hdd-addendum:end -->"
-TOC_LINK = '<a href="#hdd">11 · SATA hard-drive tier and 10GbE</a>'
+TOC_LINK = '<a href="#hdd">10 · SATA hard-drive tier and 10GbE</a>'
 TOC_ANCHOR = '<a href="#appendix">A · Evidence tables</a>'
 
 SEQR1, SEQR, SEQW = "STO-01_seq_read_1M_j1", "STO-01_seq_read_1M_j4", "STO-01_seq_write_1M_j4"
@@ -144,8 +144,8 @@ def section():
     z1n, z1h, z2h, sth = NZ["raidz1"], HM["raidz1"], HM["raidz2"], HM["stripe"]
     t = "hdd_tier"
     return f"""{START}
-<section id="hdd"><h2>11 · Addendum: the SATA hard-drive tier, the write-cache control, and 10GbE</h2>
-<p>The five 3.5″ SATA bays, unmeasured when this report was written, now have sealed results. Five Seagate ST28000NM000C 28 TB 7200 rpm drives behind the JMB58x controller ran the NVMe campaign's storage suite unchanged (same code, same 5-wide ZFS layouts, Protocol B) in a disposable test guest, with primarycache=none and primarycache=metadata. SMART before and after: all five drives passed. The comparison below uses the metadata pass because its NVMe cells are the same stage-2 cells the rest of the report quotes for that regime.</p>
+<section id="hdd"><h2>10 · The SATA hard-drive tier, the write-cache control, and 10GbE</h2>
+<p>Five Seagate ST28000NM000C 28 TB 7200 rpm drives behind the JMB58x controller ran the NVMe campaign's storage suite unchanged (same code, same 5-wide ZFS layouts, Protocol B) in a disposable test guest, with primarycache=none and primarycache=metadata. SMART before and after: all five drives passed. The comparison below uses the metadata pass because its NVMe cells are the same stage-2 cells the rest of the report quotes for that regime.</p>
 <div class="callout good"><b class="t">Recommended build with every tested component</b>Two pools. <b>Hot tier:</b> NVMe ZFS RAIDZ1 5-wide ({f(RZ1C + '.usable_tib', 'tib', 'TiB')}) for models, the RAG index and active data, or RAID10 on the four x1 drives when VM sync IO matters more (section 7). <b>Capacity tier:</b> HDD ZFS RAIDZ2 5-wide ({f(z2h + '.usable_tib', 'tib', 'TiB')}, {claim(z2h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} single-stream reads, {claim(z2h, SEQW, 'bw_gbps', 'gbps', 'GB/s')} sustained writes) for media, backups and snapshot replicas of the hot tier, with ARC metadata caching left on. Nothing latency-sensitive on the hard drives.</div>
 <figure class="chart" id="fig-tier-compare">{svg_chart()}</figure>
 <table class="cmp"><thead><tr><th>Layout</th><th>Tier</th><th>TiB</th><th>Seq R 1M ×1</th><th>Seq R 1M ×4</th><th>Seq W 1M ×4</th><th>4K R IOPS</th><th>4K W IOPS</th><th>Mixed 70/30</th><th>Sync 16K</th></tr></thead><tbody>
@@ -160,14 +160,14 @@ def section():
 <li><b>Metadata caching matters on hard drives.</b> HDD RAIDZ2 4K random reads went from {claim(HC['raidz2'], R4R, 'iops', 'iops', 'IOPS')} (primarycache=none) to {claim(z2h, R4R, 'iops', 'iops', 'IOPS')} (metadata); 16K random writes from {claim(HC['raidz2'], R16W, 'iops', 'iops', 'IOPS')} to {claim(z2h, R16W, 'iops', 'iops', 'IOPS')}.</li>
 <li><b>One stream reads faster than four on hard drives.</b> HDD RAIDZ1: {claim(z1h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} with one job, {claim(z1h, SEQR, 'bw_gbps', 'gbps', 'GB/s')} with four.</li>
 <li><b>The controller is not the limit.</b> The best HDD figure, {claim(sth, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} (stripe, one job), is under the Gen3 x2 uplink's {f(t + '.uplink_spec_gbps', 'gbps', 'GB/s')} line rate (a specification, not a measurement).</li>
-<li><b>Network, now measured.</b> iperf3 on one 10G link at MTU 1500 reached {f('net_10gbe.headline.best_toward_n5_gbit_s', 'gbps', 'Gbit/s')} ({f('net_10gbe.headline.best_toward_n5_gbps', 'gbps', 'GB/s')}) toward the N5 MAX (PASS). Every NVMe pool still reads faster than that, so a single NVMe client is network-bound on reads. HDD RAIDZ2 reads one stream at {claim(z2h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')}, below it, so a hard-drive client is array-bound. The N5 MAX as sender failed the 8 Gbit/s floor twice, down to {f('net_10gbe.headline.worst_from_n5_gbit_s', 'gbps', 'Gbit/s')}.</li>
+<li><b>Network.</b> iperf3 on one 10G link at MTU 1500 reached {f('net_10gbe.headline.best_toward_n5_gbit_s', 'gbps', 'Gbit/s')} ({f('net_10gbe.headline.best_toward_n5_gbps', 'gbps', 'GB/s')}) toward the N5 MAX (PASS). HDD RAIDZ2 reads one stream at {claim(z2h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')}, below it, so a hard-drive client is array-bound. The N5 MAX as sender failed the 8 Gbit/s floor twice, down to {f('net_10gbe.headline.worst_from_n5_gbit_s', 'gbps', 'Gbit/s')}.</li>
 <li><b>Write-cache-off control (STO-04).</b> The 2026-11-28 sync-write figures stay <span class="ns">unverified</span> (cache was on). A 2026-12-01 control with the drive write cache off is sealed and faster in every layout: stripe {claim('hdd_wcache_off[layout_full=hdd-stripe-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}, RAIDZ1 {claim('hdd_wcache_off[layout_full=hdd-raidz1-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}, RAIDZ2 {claim('hdd_wcache_off[layout_full=hdd-raidz2-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}. The “HDD sync writes beat NVMe” observation is not explained by the write cache being on.</li>
 <li><b>Tuned dataset and a real file.</b> On production-candidate settings (recordsize=1M, lz4, primarycache=all) HDD RAIDZ1 sequentially read {claim('hdd_tuned[layout_full=hdd-raidz1-tuned]', SEQR1, 'bw_gbps', 'gbps', 'GB/s')} and RAIDZ2 {claim('hdd_tuned[layout_full=hdd-raidz2-tuned]', SEQR1, 'bw_gbps', 'gbps', 'GB/s')}. A 91.6 GB file, sha256-verified with the ARC emptied, wrote at {f('hdd_realfile[layout_full=hdd-raidz1-realfile].write_gbps', 'gbps', 'GB/s')} / {f('hdd_realfile[layout_full=hdd-raidz2-realfile].write_gbps', 'gbps', 'GB/s')} and read at {f('hdd_realfile[layout_full=hdd-raidz1-realfile].read_gbps', 'gbps', 'GB/s')} / {f('hdd_realfile[layout_full=hdd-raidz2-realfile].read_gbps', 'gbps', 'GB/s')} (RAIDZ1 / RAIDZ2). That copy has no Protocol B rails.</li>
 <li><b>RAIDZ2 over RAIDZ1 on the hard drives</b> is a judgement, not a measurement: HDD RAIDZ1 reads one stream faster ({claim(z1h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')}) and holds more, but resilver time on 28 TB drives has only been measured at partial fill ({f('hdd_extra.resilver.minutes', 'plain', 'minutes')} for {f('hdd_extra.allocated_tb', 'plain', 'TB')}), so the second parity drive stays.</li>
 <li><b>Operations at partial fill (RAIDZ1, 2026-12-03).</b> With {f('hdd_extra.allocated_tb', 'plain', 'TB')} allocated, a scrub took {f('hdd_extra.scrub.minutes', 'plain', 'minutes')} and a resilver {f('hdd_extra.resilver.minutes', 'plain', 'minutes')}. With one drive offline, one sequential reader kept {f('hdd_extra.degraded.seq_j1_pct', 'pct', '%')} of healthy throughput. All five drives read {f('hdd_extra.all_five_read_gbps', 'gbps', 'GB/s')} at once.</li>
 <li><b>Real files over 10GbE.</b> From the hard-drive pool, NFS read {f('hdd_extra.nfs.read_gbps', 'gbps', 'GB/s')} and wrote {f('hdd_extra.nfs.write_gbps', 'gbps', 'GB/s')}. To the NVMe pool, NFS wrote {f('net_files.transfers.[id=NET-08&role=n5-receives].gbytes_per_s', 'gbps', 'GB/s')} and read {f('net_files.transfers.[id=NET-08&role=n5-sends].gbytes_per_s', 'gbps', 'GB/s')}.</li>
 </ul>
-<div class="callout caveat"><b class="t">Still not measured</b>Full-pool scrub and resilver times, per-case drive temperature and both pools loaded at once were not measured on the hard drives. Dual-port 10GbE aggregation and SMB were not measured. The 2026-11-28 STO-04 figures remain unverified (write cache on); use the 2026-12-01 cache-off control when citing sync writes.</div>
+<div class="callout caveat"><b class="t">Limits</b>Hard-drive scrub and resilver were timed at partial fill; full-pool times, and both pools loaded at once, were not measured. Every network figure uses one 10G link; SMB was not tested. The 2026-11-28 STO-04 figures remain unverified (write cache on); use the 2026-12-01 cache-off control when citing sync writes.</div>
 </section>
 {END}"""
 
@@ -179,20 +179,68 @@ NAS_START, NAS_END = "<!-- nas-network:start -->", "<!-- nas-network:end -->"
 def nas_paragraph():
     z2h = HM["raidz2"]
     return (
-        f"{NAS_START}<p><b>As a NAS.</b> Every NVMe candidate pool reads well above what one 10GbE link carries "
-        f"({f('hdd_tier.ten_gbe_line_rate_gbps', 'gbps', 'GB/s')} line rate; measured iperf3 goodput reached "
-        f"{f('net_10gbe.headline.best_toward_n5_gbps', 'gbps', 'GB/s')} toward the N5 MAX). A single client is "
-        f"network-bound on NVMe reads. In the post-cache write state, RAIDZ1 sequential write "
+        f"{NAS_START}<p><b>As a NAS.</b> One 10GbE link has a "
+        f"{f('hdd_tier.ten_gbe_line_rate_gbps', 'gbps', 'GB/s')} line rate, and measured iperf3 goodput reached "
+        f"{f('net_10gbe.headline.best_toward_n5_gbps', 'gbps', 'GB/s')} toward the N5 MAX. In the post-cache write state, RAIDZ1 sequential write "
         f"({claim(RZ1C, SEQW, 'bw_gbps', 'gbps', 'GB/s')} cold, stage 1) is <i>below</i> that goodput, so sustained "
         f"large ingest can still be drive-bound on this NM790 population. The hard-drive RAIDZ pools read a single "
-        f"stream below the measured link ({claim(z2h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} on RAIDZ2, section 11). "
+        f"stream below the measured link ({claim(z2h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} on RAIDZ2, section 10). "
         f"The N5 MAX as sender failed the 8 Gbit/s floor twice, down to "
-        f"{f('net_10gbe.headline.worst_from_n5_gbit_s', 'gbps', 'Gbit/s')}. Dual-port aggregation and SMB "
-        f"were not measured.</p>{NAS_END}"
+        f"{f('net_10gbe.headline.worst_from_n5_gbit_s', 'gbps', 'Gbit/s')}. A single large file copied to the NVMe pool over NFS at "
+        f"{f('net_files.transfers.[id=NET-08&role=n5-receives].gbytes_per_s', 'gbps', 'GB/s')} (section 10). SMB was not tested.</p>{NAS_END}"
     )
 
 
+BAR_START, BAR_END = "<!-- site-bar:start -->", "<!-- site-bar:end -->"
+BRAND_START, BRAND_END = "<!-- brand:start -->", "<!-- brand:end -->"
+FOOT_START, FOOT_END = "<!-- foot:start -->", "<!-- foot:end -->"
+LOGO = os.path.join(D.ROOT, "media", "brand", "reckless-systems-logo-white.svg")
+TITLE = "Comprehensive N5 MAX Benchmark"
+
+
+def logo_uri():
+    import base64
+    return "data:image/svg+xml;base64," + base64.b64encode(open(LOGO, "rb").read()).decode()
+
+
+def site_bar():
+    a = "color:var(--report-ink);text-decoration:none"
+    return (f'{BAR_START}<div style="background:var(--bg-elevated);border-bottom:1px solid var(--grid);padding:10px 28px;font:14px Ubuntu,sans-serif;'
+            f'display:flex;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:5" class="site-bar">'
+            f'<a href="../" style="color:var(--link);text-decoration:none">← {TITLE}: results page</a>'
+            f'<a href="N5-MAX-final-report.pdf" style="{a}">Download PDF</a><a href="../#limits" style="{a}">Limits</a></div>{BAR_END}')
+
+
+def brand_line():
+    return (f'{BRAND_START}<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">'
+            f'<img src="{logo_uri()}" alt="Reckless Systems" width="44" height="44">'
+            f'<span style="font-family:Orbitron,Ubuntu,sans-serif;font-weight:700;letter-spacing:0.04em;color:var(--report-ink)">'
+            f'{TITLE}</span></div>{BRAND_END}')
+
+
+def footer():
+    e, pg = DATA["meta"]["experiments"], DATA["page"]
+    return (f'{FOOT_START}<footer>Generated {esc(pg["generated_utc"])} at Bitcoin block {f("page.block_height", "id")}. '
+            f'Experiments run {esc(e["first"])} to {esc(e["last"])}, from the sealed metrics ledger. Drive labels SN1–SN5 only.'
+            f'<br>© 2026 Reckless Systems</footer>{FOOT_END}')
+
+
+def swap(page, start, end, block, legacy):
+    """replace a marked block; on first run, replace the legacy pattern instead"""
+    if start in page:
+        return re.sub(re.escape(start) + r".*?" + re.escape(end), lambda _: block, page, count=1, flags=re.S)
+    if re.search(legacy, page, flags=re.S) is None:
+        raise SystemExit(f"report/index.html: {legacy!r} not found")
+    return re.sub(legacy, lambda _: block, page, count=1, flags=re.S)
+
+
 def render(page):
+    # Migrate the print sheet and inline SVG wells to the report's shared tokens.
+    page = page.replace("background:#1c1c1c", "background:var(--bg)")
+    page = page.replace('fill="#212121"', 'fill="var(--bg-elevated)"')
+    page = swap(page, BAR_START, BAR_END, site_bar(), r'<div style="[^"]*" class="site-bar">.*?</div>')
+    page = swap(page, BRAND_START, BRAND_END, brand_line(), r'(?<=<header class="hero">\n)(?=<div class="kicker">)')
+    page = swap(page, FOOT_START, FOOT_END, footer(), r'<footer>.*?</footer>')
     page = page.replace(TOC_ANCHOR, TOC_LINK + TOC_ANCHOR, 1) if TOC_LINK not in page else page
     # Keep the older TOC label from colliding if it is still in the file.
     page = page.replace('<a href="#hdd">11 · SATA hard-drive tier (2026-11-28)</a>', TOC_LINK)
@@ -226,7 +274,7 @@ def main():
         print("report addendum matches data/sealed-metrics.json")
         return 0
     open(REPORT, "w", encoding="utf-8").write(new)
-    print(f"wrote section 11 into {REPORT}")
+    print(f"wrote section 10 into {REPORT}")
     return 0
 
 
