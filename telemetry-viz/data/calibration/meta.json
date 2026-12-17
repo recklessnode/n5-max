@@ -1,14 +1,14 @@
 {
   "schema": "telemetry-viz-calibration-pack/v1",
-  "result_schema": "docs/result-schema.md",
-  "result_schema_note": "Pack reverse-mapped from sealed cell + docs/result-schema.md; public pack uses SN labels only (no full disk paths).",
+  "result_schema": "result-schema",
+  "result_schema_note": "Pack reverse-mapped from a sealed cell; public pack uses SN labels only (no full disk paths, hosts, or result directories).",
   "playback_role": "shape-demo",
-  "source_cell": "2026-09-11-19.41-storage.dendrite-sut",
+  "source_cell": "stage1-raidz2-calibrate",
   "host": "sut",
   "suite": "storage",
   "mode": "calibrate",
   "layout": "stage1-raidz2-calibrate",
-  "protocol": "B-derived-durations (docs/protocol-b-derived-durations.md)",
+  "protocol": "B-derived-durations",
   "protocol_label": "Protocol B calibrate raidz2",
   "playback_badge": "CALIBRATE \u00b7 provisional",
   "story_sealed": false,
@@ -138,7 +138,7 @@
       "platform.*"
     ],
     "hwmon_joined": false,
-    "sensor_schema": "docs/sensor-schema.md"
+    "sensor_schema": "sensor-schema"
   },
   "chapters": [
     {
