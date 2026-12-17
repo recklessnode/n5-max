@@ -291,19 +291,15 @@
       banner.className = 'demo-banner sim-banner';
       banner.textContent =
         'SIMULATOR · Stage 1 · provisional · shape/DEMO only · not story-sealed · ' +
-        (cell ? cell.label : 'cell?') +
-        ' · ' +
-        (state.packMeta.source_cell || '');
+        (cell ? cell.label : 'cell?');
     } else if (isCell1()) {
       banner.className = 'demo-banner cell1-banner';
       banner.textContent =
-        'CELL1 · single · provisional · shape/DEMO only · stage1-single-full · not story-sealed · cell ' +
-        (state.packMeta.source_cell || '');
+        'CELL1 · single · provisional · shape/DEMO only · stage1-single-full · not story-sealed';
     } else if (isCalibrate()) {
       banner.className = 'demo-banner calibrate-banner';
       banner.textContent =
-        'CALIBRATE · provisional · shape/DEMO only · Protocol B raidz2 · not story-sealed · cell ' +
-        (state.packMeta.source_cell || '');
+        'CALIBRATE · provisional · shape/DEMO only · Protocol B raidz2 · not story-sealed';
     } else {
       banner.className = 'demo-banner';
       banner.textContent = 'DEMO · provisional · synthetic 1 Hz';
@@ -316,9 +312,7 @@
         notes.innerHTML =
           'Stage 1 <strong>Simulator</strong> — ' +
           escapeHtml(cell ? cell.label : 'cell') +
-          ' · pack <code>' +
-          escapeHtml(state.packMeta.source_cell || '') +
-          '</code> — <strong>not story-sealed</strong>. Ceiling <strong>' +
+          ' — <strong>not story-sealed</strong>. Ceiling <strong>' +
           escapeHtml(String(state.packMeta.ceiling_gbps)) +
           ' GB/s</strong> · nActive <strong>' +
           escapeHtml(String(state.packMeta.nActive)) +
@@ -328,16 +322,14 @@
           statusChipHTML();
       } else if (isCell1()) {
         notes.innerHTML =
-          'Shape/DEMO of <strong>stage1-single-full</strong> pack ' +
-          escapeHtml(state.packMeta.source_cell || '') +
+          'Shape/DEMO of <strong>stage1-single-full</strong>' +
           ' — <strong>not story-sealed</strong> (steadiness incomplete). Ceiling <strong>' +
           escapeHtml(String(state.packMeta.ceiling_gbps)) +
           ' GB/s</strong> · 1× Gen4×1 (SN1 · face3-mid). ' +
           '<span class="demo-chip cell1-chip">CELL1 · single · provisional</span>';
       } else if (isCalibrate()) {
         notes.innerHTML =
-          'Shape/DEMO of <strong>stage1-raidz2-calibrate</strong> pack ' +
-          escapeHtml(state.packMeta.source_cell || '') +
+          'Shape/DEMO of <strong>stage1-raidz2-calibrate</strong>' +
           ' — <strong>not a story promote</strong>. Ceiling <strong>' +
           escapeHtml(String(state.packMeta.ceiling_gbps)) +
           ' GB/s</strong> · 4× Gen4×1 (os-x4 idle). ' +

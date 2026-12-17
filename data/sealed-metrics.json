@@ -7,7 +7,10 @@
     "recommended_default": "raidz1 (5-wide)",
     "mdadm_anomaly": "RESOLVED: the 1.14 GB/s pin was SN1 link-trained at Gen1 x1; Gen4 reruns read 9.035 GB/s. No 8x claim.",
     "campaign": "final (stages 1-7 sealed; stage 8 deferred)",
-    "write_hole": "btrfs raid5/6 data write-hole unmitigated upstream; -m raid1c3 protects metadata only; trip test not run"
+    "write_hole": "btrfs raid5/6 data write-hole unmitigated upstream; -m raid1c3 protects metadata only; trip test not run",
+    "hdd_tier_added": "2026-11-28; controls and tuned 2026-12-01/02",
+    "optimal_configuration": "two pools: NVMe ZFS RAIDZ1 5-wide hot tier (or RAID10 on the four x1 drives for VM disks) + SATA HDD ZFS RAIDZ2 5-wide capacity tier; NVMe+SATA concurrency and full-pool resilver unmeasured; 10GbE iperf3 measured on one link",
+    "net_10gbe_added": "2026-12-01"
   },
   "zfs_stage12_cold": [
     {
@@ -6160,12 +6163,28 @@
       "status": "not run"
     },
     {
-      "item": "5x3.5in SATA bay tier (JMB58x, Gen3 x2 shared)",
+      "item": "SATA bay tier: layouts (stripe, RAIDZ1, RAIDZ2; cold and metadata)",
+      "status": "measured 2026-11-28 (sealed)"
+    },
+    {
+      "item": "SATA bay tier: per-drive baseline and controller concurrency ceiling",
+      "status": "measured 2026-12-03 (sealed)"
+    },
+    {
+      "item": "SATA bay tier: scrub, resilver and degraded reads on 28 TB drives",
+      "status": "measured 2026-12-03 at partial fill (sealed); full-pool times not measured"
+    },
+    {
+      "item": "NVMe and SATA pools loaded at the same time",
       "status": "not run"
     },
     {
-      "item": "2x10GbE end-to-end client throughput (SMB/NFS)",
-      "status": "not run"
+      "item": "HDD sync-write flush behaviour (drive write cache)",
+      "status": "control measured 2026-12-01 with write cache off (sealed, faster in every layout); 2026-11-28 cache-on figures remain unverified"
+    },
+    {
+      "item": "2x10GbE end-to-end client throughput (iperf3; NFS/SMB)",
+      "status": "iperf3 NET-01..07 sealed 2026-12-01 on one 10G link per path (not aggregated); SMB not run; NFS/rsync/scp real-file transfers measured 2026-12-02"
     },
     {
       "item": "In-campaign USB ingest (STO-13)",
@@ -6215,7 +6234,7 @@
     {
       "id": "ai-vm",
       "title": "AI + VM server",
-      "pick": "ZFS RAID10 for VM disks + RAIDZ1 for models/data; SATA bays as separate cold pool (unmeasured)",
+      "pick": "ZFS RAID10 for VM disks + RAIDZ1 for models/data; SATA HDD RAIDZ2 as a separate capacity pool (measured 2026-11-28; resilver unmeasured)",
       "why": "RAID10 sync 16K 1,675 IOPS vs RAIDZ1 415",
       "evidence": [
         "stage1-raid10-full STO-04_sync_write_16k_j4 1,675 IOPS",
@@ -6225,11 +6244,12 @@
     {
       "id": "media",
       "title": "Media / archive",
-      "pick": "ZFS RAIDZ2 5-wide (or RAIDZ1 for capacity)",
+      "pick": "Bulk: ZFS RAIDZ2 on the five SATA HDDs (74.54 TiB); all-NVMe: RAIDZ2 5-wide (or RAIDZ1 for capacity)",
       "why": "Two-failure tolerance; cold seq read 8.911 GB/s; 59.55 % reads kept degraded",
       "evidence": [
         "stage1-raidz2-full STO-01_seq_read_1M_j4 8.911 GB/s",
-        "stage7-zfs-raidz2 STO-09 degraded seq read 59.55 %"
+        "stage7-zfs-raidz2 STO-09 degraded seq read 59.55 %",
+        "hdd-raidz2-metadata usable_tib 74.54, STO-01_seq_read_1M_j1 0.775 GB/s"
       ]
     },
     {
@@ -6283,5 +6303,2405 @@
       "claim": "1 h mixed soak steady at 0.886 GB/s; drives peak 59.85 C",
       "evidence": "stage4 SOAK-02"
     }
-  ]
+  ],
+  "hdd_tier": {
+    "measured": "2026-11-28; STO-04 write-cache-off control 2026-12-01; tuned + real-file 2026-12-02",
+    "drives": "5x Seagate ST28000NM000C 28 TB, 7200 rpm, SATA 6 Gb/s, in the five 3.5in SATA bays",
+    "controller": "JMB58x SATA bridge on a PCIe Gen3 x2 uplink",
+    "uplink_spec_gbps": 1.969,
+    "uplink_note": "Gen3 x2 line rate per direction (8 GT/s x 2 lanes, 128b/130b): a specification, not a measurement",
+    "suite": "the NVMe campaign storage suite STO-01..06, identical code, Protocol B, 5-wide ZFS, ashift=12, lz4, direct=always",
+    "nvme_reference": "zfs_stage12_metadata stage2-raid0/raidz1/raidz2: the NVMe 5-wide cells the lab comparison uses",
+    "ten_gbe_line_rate_gbps": 1.25,
+    "ten_gbe_note": "10 Gb/s line rate divided by 8: a specification. Measured iperf3 goodput is in net_10gbe (one 10G link, MTU 1500).",
+    "flags": [
+      "The 2026-11-28 STO-04 sync-write figures remain unverified: drive write cache was enabled, flush-to-media is not proven. They never back a claim.",
+      "A 2026-12-01 STO-04 control with the drive write cache off is sealed and is faster in every layout (stripe, RAIDZ1, RAIDZ2). That control may be cited; it still does not make the hard drives a place for sync-heavy work.",
+      "Tuned-dataset runs (2026-12-02, raidz1 and raidz2) used recordsize=1M, compression=lz4, primarycache=all; fio targets still used direct=always. STO-04 on that run left the write cache enabled and stays unverified.",
+      "STO-08 is a 91.6 GB real-file copy with sha256 verified and the ARC emptied between write and read. It has no Protocol B rails.",
+      "Per-case HDD temperature unmeasured (no SATA hwmon in the test guest); SMART before/after: all five PASS on every new run",
+      "Not run on HDD: per-drive baseline, controller concurrency, scrub, resilver, degraded reads, NVMe+SATA at once, serving the HDD pool over the network"
+    ]
+  },
+  "hdd_cold": [
+    {
+      "layout": "hdd-stripe",
+      "layout_full": "hdd-stripe-none",
+      "stage": "hdd",
+      "cache": "none",
+      "usable_tib": 126.53,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 1.07,
+          "iops": 1021,
+          "w_amp": null,
+          "r_amp": 1.01,
+          "p99_ms": 47.45,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.837,
+          "iops": 798,
+          "w_amp": null,
+          "r_amp": 1.014,
+          "p99_ms": 265.29,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.344,
+          "iops": 328,
+          "w_amp": 1.006,
+          "r_amp": null,
+          "p99_ms": 116.92,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.886,
+          "iops": 844,
+          "w_amp": 0.996,
+          "r_amp": null,
+          "p99_ms": 210.76,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.005,
+          "iops": 1242,
+          "w_amp": null,
+          "r_amp": 10.746,
+          "p99_ms": 125.3,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.005,
+          "iops": 1225,
+          "w_amp": 22.417,
+          "r_amp": null,
+          "p99_ms": 463.47,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.02,
+          "iops": 1211,
+          "w_amp": null,
+          "r_amp": 3.966,
+          "p99_ms": 135.27,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.073,
+          "iops": 4484,
+          "w_amp": 5.401,
+          "r_amp": null,
+          "p99_ms": 304.09,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.051,
+          "iops": 771,
+          "w_amp": null,
+          "r_amp": 1.78,
+          "p99_ms": 189.79,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.207,
+          "iops": 3156,
+          "w_amp": 2.192,
+          "r_amp": null,
+          "p99_ms": 396.36,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.024,
+          "iops": 1475,
+          "w_amp": 6.139,
+          "r_amp": 4.563,
+          "p99_ms": 183.5,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.09,
+          "iops": 5489,
+          "w_amp": 2.468,
+          "r_amp": null,
+          "p99_ms": 28.97,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.245,
+          "iops": 18220,
+          "w_amp": 0.851,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.016,
+          "iops": 1208,
+          "w_amp": null,
+          "r_amp": 2.205,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz1",
+      "layout_full": "hdd-raidz1-none",
+      "stage": "hdd",
+      "cache": "none",
+      "usable_tib": 100.95,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 0.893,
+          "iops": 852,
+          "w_amp": null,
+          "r_amp": 1.006,
+          "p99_ms": 55.84,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.628,
+          "iops": 599,
+          "w_amp": null,
+          "r_amp": 1.004,
+          "p99_ms": 227.54,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.557,
+          "iops": 531,
+          "w_amp": 1.252,
+          "r_amp": null,
+          "p99_ms": 156.24,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.637,
+          "iops": 607,
+          "w_amp": 1.249,
+          "r_amp": null,
+          "p99_ms": 358.61,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.001,
+          "iops": 338,
+          "w_amp": null,
+          "r_amp": 11.445,
+          "p99_ms": 362.81,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.001,
+          "iops": 336,
+          "w_amp": 32.828,
+          "r_amp": null,
+          "p99_ms": 599.79,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.005,
+          "iops": 330,
+          "w_amp": null,
+          "r_amp": 3.969,
+          "p99_ms": 375.39,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.038,
+          "iops": 2289,
+          "w_amp": 7.095,
+          "r_amp": null,
+          "p99_ms": 509.61,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.015,
+          "iops": 231,
+          "w_amp": null,
+          "r_amp": 2.014,
+          "p99_ms": 513.8,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.103,
+          "iops": 1566,
+          "w_amp": 3.044,
+          "r_amp": null,
+          "p99_ms": 692.06,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.007,
+          "iops": 427,
+          "w_amp": 8.544,
+          "r_amp": 4.798,
+          "p99_ms": 463.47,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.057,
+          "iops": 3500,
+          "w_amp": 3.969,
+          "r_amp": null,
+          "p99_ms": 58.98,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.298,
+          "iops": 22142,
+          "w_amp": 1.372,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.018,
+          "iops": 1347,
+          "w_amp": null,
+          "r_amp": 2.202,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz2",
+      "layout_full": "hdd-raidz2-none",
+      "stage": "hdd",
+      "cache": "none",
+      "usable_tib": 74.54,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 0.721,
+          "iops": 688,
+          "w_amp": null,
+          "r_amp": 1.013,
+          "p99_ms": 65.8,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.536,
+          "iops": 511,
+          "w_amp": null,
+          "r_amp": 1.006,
+          "p99_ms": 254.8,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.52,
+          "iops": 495,
+          "w_amp": 1.675,
+          "r_amp": null,
+          "p99_ms": 164.63,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.541,
+          "iops": 515,
+          "w_amp": 1.678,
+          "r_amp": null,
+          "p99_ms": 383.78,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 424,
+          "w_amp": null,
+          "r_amp": 11.242,
+          "p99_ms": 304.09,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 391,
+          "w_amp": 48.638,
+          "r_amp": null,
+          "p99_ms": 734.0,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.006,
+          "iops": 390,
+          "w_amp": null,
+          "r_amp": 3.979,
+          "p99_ms": 329.25,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.028,
+          "iops": 1711,
+          "w_amp": 10.776,
+          "r_amp": null,
+          "p99_ms": 926.94,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.016,
+          "iops": 248,
+          "w_amp": null,
+          "r_amp": 2.114,
+          "p99_ms": 484.44,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.08,
+          "iops": 1220,
+          "w_amp": 4.53,
+          "r_amp": null,
+          "p99_ms": 1115.68,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.008,
+          "iops": 508,
+          "w_amp": 13.059,
+          "r_amp": 4.756,
+          "p99_ms": 480.25,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.044,
+          "iops": 2662,
+          "w_amp": 6.079,
+          "r_amp": null,
+          "p99_ms": 65.27,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.268,
+          "iops": 19892,
+          "w_amp": 2.023,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.014,
+          "iops": 1063,
+          "w_amp": null,
+          "r_amp": 2.201,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    }
+  ],
+  "hdd_metadata": [
+    {
+      "layout": "hdd-stripe",
+      "layout_full": "hdd-stripe-metadata",
+      "stage": "hdd",
+      "cache": "metadata",
+      "usable_tib": 126.53,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 1.339,
+          "iops": 1276,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 47.97,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.868,
+          "iops": 828,
+          "w_amp": null,
+          "r_amp": 0.999,
+          "p99_ms": 274.73,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.376,
+          "iops": 358,
+          "w_amp": 1.0,
+          "r_amp": null,
+          "p99_ms": 110.62,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.89,
+          "iops": 848,
+          "w_amp": 1.0,
+          "r_amp": null,
+          "p99_ms": 227.54,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.008,
+          "iops": 1993,
+          "w_amp": null,
+          "r_amp": 3.999,
+          "p99_ms": 83.36,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.007,
+          "iops": 1660,
+          "w_amp": 22.446,
+          "r_amp": null,
+          "p99_ms": 442.5,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.032,
+          "iops": 1959,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 83.36,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.309,
+          "iops": 18876,
+          "w_amp": 3.152,
+          "r_amp": null,
+          "p99_ms": 7.18,
+          "steady": false,
+          "provisional": false,
+          "publishable": false
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.042,
+          "iops": 646,
+          "w_amp": null,
+          "r_amp": 1.059,
+          "p99_ms": 206.57,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.573,
+          "iops": 8745,
+          "w_amp": 1.848,
+          "r_amp": null,
+          "p99_ms": 14.75,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.036,
+          "iops": 2173,
+          "w_amp": 6.318,
+          "r_amp": 1.0,
+          "p99_ms": 108.53,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.106,
+          "iops": 6468,
+          "w_amp": 2.563,
+          "r_amp": null,
+          "p99_ms": 31.33,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.332,
+          "iops": 24692,
+          "w_amp": 0.847,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.017,
+          "iops": 1263,
+          "w_amp": null,
+          "r_amp": 1.538,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz1",
+      "layout_full": "hdd-raidz1-metadata",
+      "stage": "hdd",
+      "cache": "metadata",
+      "usable_tib": 100.95,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 1.075,
+          "iops": 1025,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 30.54,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.605,
+          "iops": 576,
+          "w_amp": null,
+          "r_amp": 0.999,
+          "p99_ms": 227.54,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.543,
+          "iops": 518,
+          "w_amp": 1.247,
+          "r_amp": null,
+          "p99_ms": 168.82,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.642,
+          "iops": 611,
+          "w_amp": 1.25,
+          "r_amp": null,
+          "p99_ms": 350.22,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 578,
+          "w_amp": null,
+          "r_amp": 3.995,
+          "p99_ms": 208.67,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 524,
+          "w_amp": 31.636,
+          "r_amp": null,
+          "p99_ms": 583.01,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.009,
+          "iops": 575,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 208.67,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.188,
+          "iops": 11500,
+          "w_amp": 3.744,
+          "r_amp": null,
+          "p99_ms": 9.5,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.014,
+          "iops": 214,
+          "w_amp": null,
+          "r_amp": 1.248,
+          "p99_ms": 505.41,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.316,
+          "iops": 4820,
+          "w_amp": 2.393,
+          "r_amp": null,
+          "p99_ms": 24.51,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.01,
+          "iops": 626,
+          "w_amp": 8.54,
+          "r_amp": 0.999,
+          "p99_ms": 400.56,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.06,
+          "iops": 3669,
+          "w_amp": 3.932,
+          "r_amp": null,
+          "p99_ms": 61.08,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.302,
+          "iops": 22465,
+          "w_amp": 1.36,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.014,
+          "iops": 1077,
+          "w_amp": null,
+          "r_amp": 1.537,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz2",
+      "layout_full": "hdd-raidz2-metadata",
+      "stage": "hdd",
+      "cache": "metadata",
+      "usable_tib": 74.54,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 0.775,
+          "iops": 739,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 72.88,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.706,
+          "iops": 673,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 193.99,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.519,
+          "iops": 494,
+          "w_amp": 1.677,
+          "r_amp": null,
+          "p99_ms": 181.4,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.528,
+          "iops": 503,
+          "w_amp": 1.669,
+          "r_amp": null,
+          "p99_ms": 400.56,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.003,
+          "iops": 718,
+          "w_amp": null,
+          "r_amp": 3.996,
+          "p99_ms": 181.4,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 608,
+          "w_amp": 46.155,
+          "r_amp": null,
+          "p99_ms": 801.11,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.012,
+          "iops": 705,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 185.6,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.132,
+          "iops": 8055,
+          "w_amp": 5.516,
+          "r_amp": null,
+          "p99_ms": 11.34,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.017,
+          "iops": 260,
+          "w_amp": null,
+          "r_amp": 1.326,
+          "p99_ms": 429.92,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.192,
+          "iops": 2934,
+          "w_amp": 3.737,
+          "r_amp": null,
+          "p99_ms": 30.02,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.013,
+          "iops": 783,
+          "w_amp": 12.672,
+          "r_amp": 0.999,
+          "p99_ms": 459.28,
+          "steady": false,
+          "provisional": false,
+          "publishable": false
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.045,
+          "iops": 2761,
+          "w_amp": 6.042,
+          "r_amp": null,
+          "p99_ms": 73.92,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.285,
+          "iops": 21186,
+          "w_amp": 2.022,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.016,
+          "iops": 1221,
+          "w_amp": null,
+          "r_amp": 1.536,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    }
+  ],
+  "hdd_wcache_off": [
+    {
+      "layout": "hdd-stripe",
+      "layout_full": "hdd-stripe-wcache-off",
+      "stage": "hdd",
+      "cache": "none",
+      "write_cache": "off",
+      "usable_tib": 126.53,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.199,
+          "iops": 12159,
+          "w_amp": 2.55,
+          "r_amp": null,
+          "p99_ms": 20.58,
+          "steady": true,
+          "provisional": false,
+          "publishable": true,
+          "write_cache": "off"
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz1",
+      "layout_full": "hdd-raidz1-wcache-off",
+      "stage": "hdd",
+      "cache": "none",
+      "write_cache": "off",
+      "usable_tib": 100.95,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.082,
+          "iops": 5022,
+          "w_amp": 3.961,
+          "r_amp": null,
+          "p99_ms": 39.58,
+          "steady": true,
+          "provisional": false,
+          "publishable": true,
+          "write_cache": "off"
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz2",
+      "layout_full": "hdd-raidz2-wcache-off",
+      "stage": "hdd",
+      "cache": "none",
+      "write_cache": "off",
+      "usable_tib": 74.54,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.065,
+          "iops": 3994,
+          "w_amp": 5.671,
+          "r_amp": null,
+          "p99_ms": 45.35,
+          "steady": true,
+          "provisional": false,
+          "publishable": true,
+          "write_cache": "off"
+        }
+      }
+    }
+  ],
+  "hdd_tuned": [
+    {
+      "layout": "hdd-raidz1",
+      "layout_full": "hdd-raidz1-tuned",
+      "stage": "hdd",
+      "cache": "all",
+      "tuned": true,
+      "dataset_props": {
+        "recordsize": "1M",
+        "compression": "lz4",
+        "atime": "off",
+        "xattr": "sa",
+        "primarycache": "all",
+        "direct": "always"
+      },
+      "usable_tib": 100.95,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 1.07,
+          "iops": 1020,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 31.59,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.624,
+          "iops": 595,
+          "w_amp": null,
+          "r_amp": 0.998,
+          "p99_ms": 223.35,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.482,
+          "iops": 459,
+          "w_amp": 1.249,
+          "r_amp": null,
+          "p99_ms": 187.7,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.61,
+          "iops": 581,
+          "w_amp": 1.255,
+          "r_amp": null,
+          "p99_ms": 367.0,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 519,
+          "w_amp": null,
+          "r_amp": 5.241,
+          "p99_ms": 267.39,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.002,
+          "iops": 525,
+          "w_amp": 31.575,
+          "r_amp": null,
+          "p99_ms": 566.23,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.009,
+          "iops": 562,
+          "w_amp": null,
+          "r_amp": 1.032,
+          "p99_ms": 223.35,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.227,
+          "iops": 13840,
+          "w_amp": 3.311,
+          "r_amp": null,
+          "p99_ms": 17.17,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.013,
+          "iops": 196,
+          "w_amp": null,
+          "r_amp": 1.259,
+          "p99_ms": 608.17,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.32,
+          "iops": 4889,
+          "w_amp": 2.319,
+          "r_amp": null,
+          "p99_ms": 45.88,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.01,
+          "iops": 627,
+          "w_amp": 8.613,
+          "r_amp": 0.995,
+          "p99_ms": 404.75,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.063,
+          "iops": 3815,
+          "w_amp": 3.913,
+          "r_amp": null,
+          "p99_ms": 60.56,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.312,
+          "iops": 23192,
+          "w_amp": 1.383,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.017,
+          "iops": 1238,
+          "w_amp": null,
+          "r_amp": 1.534,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    },
+    {
+      "layout": "hdd-raidz2",
+      "layout_full": "hdd-raidz2-tuned",
+      "stage": "hdd",
+      "cache": "all",
+      "tuned": true,
+      "dataset_props": {
+        "recordsize": "1M",
+        "compression": "lz4",
+        "atime": "off",
+        "xattr": "sa",
+        "primarycache": "all",
+        "direct": "always"
+      },
+      "usable_tib": 74.54,
+      "members": "5x HDD (SATA bays)",
+      "n_members": 5,
+      "tests": {
+        "STO-01_seq_read_1M_j1": {
+          "bw_gbps": 0.776,
+          "iops": 740,
+          "w_amp": null,
+          "r_amp": 1.0,
+          "p99_ms": 74.97,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_read_1M_j4": {
+          "bw_gbps": 0.764,
+          "iops": 728,
+          "w_amp": null,
+          "r_amp": 0.999,
+          "p99_ms": 183.5,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j1": {
+          "bw_gbps": 0.512,
+          "iops": 488,
+          "w_amp": 1.672,
+          "r_amp": null,
+          "p99_ms": 181.4,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-01_seq_write_1M_j4": {
+          "bw_gbps": 0.521,
+          "iops": 496,
+          "w_amp": 1.681,
+          "r_amp": null,
+          "p99_ms": 404.75,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_4k_j4": {
+          "bw_gbps": 0.003,
+          "iops": 689,
+          "w_amp": null,
+          "r_amp": 4.574,
+          "p99_ms": 198.18,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_4k_j4": {
+          "bw_gbps": 0.003,
+          "iops": 612,
+          "w_amp": 46.121,
+          "r_amp": null,
+          "p99_ms": 792.72,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_16k_j4": {
+          "bw_gbps": 0.012,
+          "iops": 712,
+          "w_amp": null,
+          "r_amp": 0.998,
+          "p99_ms": 183.5,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_16k_j4": {
+          "bw_gbps": 0.157,
+          "iops": 9592,
+          "w_amp": 4.871,
+          "r_amp": null,
+          "p99_ms": 24.77,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_read_64k_j4": {
+          "bw_gbps": 0.016,
+          "iops": 249,
+          "w_amp": null,
+          "r_amp": 1.308,
+          "p99_ms": 459.28,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-02_rand_write_64k_j4": {
+          "bw_gbps": 0.216,
+          "iops": 3298,
+          "w_amp": 3.443,
+          "r_amp": null,
+          "p99_ms": 61.08,
+          "steady": false,
+          "provisional": false,
+          "publishable": false
+        },
+        "STO-03_mixed_70r30w_16k_j4": {
+          "bw_gbps": 0.013,
+          "iops": 772,
+          "w_amp": 12.576,
+          "r_amp": 0.998,
+          "p99_ms": 497.03,
+          "steady": true,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-04_sync_write_16k_j4": {
+          "bw_gbps": 0.045,
+          "iops": 2764,
+          "w_amp": 5.916,
+          "r_amp": null,
+          "p99_ms": 76.02,
+          "steady": true,
+          "provisional": false,
+          "publishable": false,
+          "unverified": "HDD sync-write IOPS exceed the NVMe pools'; drive write cache measured enabled, flush-to-media not proven"
+        },
+        "STO-06_smallfiles_copy_1stream": {
+          "bw_gbps": 0.281,
+          "iops": 20855,
+          "w_amp": 2.006,
+          "r_amp": null,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        },
+        "STO-06_smallfiles_read_1stream": {
+          "bw_gbps": 0.016,
+          "iops": 1196,
+          "w_amp": null,
+          "r_amp": 1.538,
+          "p99_ms": null,
+          "steady": null,
+          "provisional": false,
+          "publishable": true
+        }
+      }
+    }
+  ],
+  "hdd_realfile": [
+    {
+      "layout": "hdd-raidz1",
+      "layout_full": "hdd-raidz1-realfile",
+      "stage": "hdd",
+      "tag": "STO-08_realfile_copy",
+      "bytes": 91561699587,
+      "ratio_to_ram": 2.721,
+      "sha256_match": true,
+      "write_gbps": 0.709,
+      "write_includes_sync": true,
+      "read_gbps": 1.0449,
+      "arc_bytes_after_import": 13627352.0,
+      "status": "sha256-verified real-file copy; no Protocol B rails",
+      "publishable": true
+    },
+    {
+      "layout": "hdd-raidz2",
+      "layout_full": "hdd-raidz2-realfile",
+      "stage": "hdd",
+      "tag": "STO-08_realfile_copy",
+      "bytes": 91561699587,
+      "ratio_to_ram": 2.721,
+      "sha256_match": true,
+      "write_gbps": 0.585,
+      "write_includes_sync": true,
+      "read_gbps": 0.8003,
+      "arc_bytes_after_import": 17642672.0,
+      "status": "sha256-verified real-file copy; no Protocol B rails",
+      "publishable": true
+    }
+  ],
+  "net_10gbe": {
+    "measured": "2026-12-01",
+    "suite": "NET-01 ICMP RTT, NET-02/03 iperf3 1-stream each way, NET-04/05 4-stream each way, NET-06 4-stream bidirectional, NET-07 4-stream 120 s",
+    "link_mbps": 10000,
+    "mtu": 1500,
+    "line_rate_gbps": 1.25,
+    "line_rate_note": "10 Gb/s divided by 8: a specification. Published throughput is receiver-side TCP goodput, which is below this.",
+    "tcp_ceiling_gbit_s": {
+      "access_lan": 9.4148,
+      "storage_vlan": 9.3904
+    },
+    "pass_gbit_s_at_lan": 9.0,
+    "fail_below_gbit_s_at_lan": 8.0,
+    "headline": {
+      "best_toward_n5_gbit_s": 9.409,
+      "best_toward_n5_gbps": 1.1761,
+      "best_toward_n5_case": "NET-04",
+      "best_toward_n5_path": "access-lan",
+      "worst_from_n5_gbit_s": 7.582,
+      "worst_from_n5_gbps": 0.9477,
+      "worst_from_n5_case": "NET-06",
+      "worst_from_n5_path": "storage-vlan",
+      "fail_count": 2,
+      "fail_from_n5_gbit_s": 7.893
+    },
+    "paths": [
+      {
+        "id": "access-lan",
+        "label": "10GbE client on the access LAN",
+        "vlan_tagged": false,
+        "mtu": 1500,
+        "link_mbps": 10000,
+        "tcp_ceiling_gbit_s": 9.4148,
+        "rtt": [
+          {
+            "direction": "n5-max\u2192lan-client",
+            "received": 100,
+            "transmitted": 100,
+            "min_ms": 0.099,
+            "avg_ms": 0.169,
+            "max_ms": 0.293,
+            "mdev_ms": 0.03,
+            "verdict": "PASS"
+          },
+          {
+            "direction": "lan-client\u2192n5-max",
+            "received": 100,
+            "transmitted": 100,
+            "min_ms": 0.082,
+            "avg_ms": 0.156,
+            "max_ms": 0.215,
+            "mdev_ms": 0.03,
+            "verdict": "PASS"
+          }
+        ],
+        "cases": [
+          {
+            "id": "NET-02",
+            "streams": 1,
+            "duration_s": 30,
+            "client_role": "n5-max",
+            "verdict": "WARN",
+            "reasons": [
+              "8.375 Gbit/s is between FAIL 8.000 and PASS 9.000"
+            ],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "n5-max\u2192lan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.375,
+                "goodput_gbps": 1.0469,
+                "pct_of_limit": 89.0,
+                "verdict": "WARN",
+                "retransmits": 109,
+                "sender_cwnd_max_kib": 3118.0,
+                "sut_busiest_core_pct": 82.6,
+                "peer_busiest_core_pct": 84.3,
+                "reasons": [
+                  "8.375 Gbit/s is between FAIL 8.000 and PASS 9.000"
+                ],
+                "nic_rx_ratio": 1.046,
+                "nic_tx_ratio": 1.0151
+              }
+            ]
+          },
+          {
+            "id": "NET-03",
+            "streams": 1,
+            "duration_s": 30,
+            "client_role": "n5-max",
+            "verdict": "PASS",
+            "reasons": [],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "lan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.28,
+                "goodput_gbps": 1.16,
+                "pct_of_limit": 98.6,
+                "verdict": "PASS",
+                "retransmits": 1851,
+                "sender_cwnd_max_kib": 1542.7,
+                "sut_busiest_core_pct": 96.1,
+                "peer_busiest_core_pct": 51.6,
+                "reasons": [],
+                "nic_rx_ratio": 1.062,
+                "nic_tx_ratio": 1.0456
+              }
+            ]
+          },
+          {
+            "id": "NET-04",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "n5-max",
+            "verdict": "WARN",
+            "reasons": [
+              "8.796 Gbit/s is between FAIL 8.000 and PASS 9.000"
+            ],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "n5-max\u2192lan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.796,
+                "goodput_gbps": 1.0995,
+                "pct_of_limit": 93.4,
+                "verdict": "WARN",
+                "retransmits": 0,
+                "sender_cwnd_max_kib": 3857.6,
+                "sut_busiest_core_pct": 96.1,
+                "peer_busiest_core_pct": 78.5,
+                "reasons": [
+                  "8.796 Gbit/s is between FAIL 8.000 and PASS 9.000"
+                ],
+                "nic_rx_ratio": 1.0457,
+                "nic_tx_ratio": 1.001
+              }
+            ]
+          },
+          {
+            "id": "NET-05",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "n5-max",
+            "verdict": "PASS",
+            "reasons": [],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "lan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.251,
+                "goodput_gbps": 1.1564,
+                "pct_of_limit": 98.3,
+                "verdict": "PASS",
+                "retransmits": 9842,
+                "sender_cwnd_max_kib": 466.6,
+                "sut_busiest_core_pct": 97.2,
+                "peer_busiest_core_pct": 64.4,
+                "reasons": [],
+                "nic_rx_ratio": 1.0643,
+                "nic_tx_ratio": 1.0459
+              }
+            ]
+          },
+          {
+            "id": "NET-06",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "n5-max",
+            "verdict": "WARN",
+            "reasons": [
+              "8.908 Gbit/s is between FAIL 8.000 and PASS 9.000"
+            ],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "n5-max\u2192lan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.908,
+                "goodput_gbps": 1.1135,
+                "pct_of_limit": 94.6,
+                "verdict": "WARN",
+                "retransmits": 1360,
+                "sender_cwnd_max_kib": 2577.8,
+                "sut_busiest_core_pct": 99.6,
+                "peer_busiest_core_pct": 76.5,
+                "reasons": [
+                  "8.908 Gbit/s is between FAIL 8.000 and PASS 9.000"
+                ],
+                "nic_rx_ratio": 1.0468,
+                "nic_tx_ratio": 1.0023
+              },
+              {
+                "direction": "lan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.359,
+                "goodput_gbps": 1.1699,
+                "pct_of_limit": 99.4,
+                "verdict": "PASS",
+                "retransmits": 2120,
+                "sender_cwnd_max_kib": 876.7,
+                "sut_busiest_core_pct": 99.6,
+                "peer_busiest_core_pct": 76.5,
+                "reasons": [],
+                "nic_rx_ratio": 1.0518,
+                "nic_tx_ratio": 1.0464
+              }
+            ]
+          },
+          {
+            "id": "NET-07",
+            "streams": 4,
+            "duration_s": 120,
+            "client_role": "n5-max",
+            "verdict": "WARN",
+            "reasons": [
+              "8.799 Gbit/s is between FAIL 8.000 and PASS 9.000"
+            ],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "n5-max\u2192lan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.799,
+                "goodput_gbps": 1.0999,
+                "pct_of_limit": 93.5,
+                "verdict": "WARN",
+                "retransmits": 0,
+                "sender_cwnd_max_kib": 5619.5,
+                "sut_busiest_core_pct": 27.8,
+                "peer_busiest_core_pct": 73.5,
+                "reasons": [
+                  "8.799 Gbit/s is between FAIL 8.000 and PASS 9.000"
+                ],
+                "nic_rx_ratio": 1.0457,
+                "nic_tx_ratio": 1.0022
+              }
+            ]
+          },
+          {
+            "id": "NET-02",
+            "streams": 1,
+            "duration_s": 30,
+            "client_role": "client",
+            "verdict": "PASS",
+            "reasons": [],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "lan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.392,
+                "goodput_gbps": 1.174,
+                "pct_of_limit": 99.8,
+                "verdict": "PASS",
+                "retransmits": 789,
+                "sender_cwnd_max_kib": 2102.7,
+                "sut_busiest_core_pct": 85.2,
+                "peer_busiest_core_pct": 54.8,
+                "reasons": [],
+                "nic_rx_ratio": 1.0504,
+                "nic_tx_ratio": 1.0457
+              }
+            ]
+          },
+          {
+            "id": "NET-03",
+            "streams": 1,
+            "duration_s": 30,
+            "client_role": "client",
+            "verdict": "FAIL",
+            "reasons": [
+              "7.893 Gbit/s is below FAIL 8.000"
+            ],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "n5-max\u2192lan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 7.893,
+                "goodput_gbps": 0.9866,
+                "pct_of_limit": 83.8,
+                "verdict": "FAIL",
+                "retransmits": 254,
+                "sender_cwnd_max_kib": 3349.9,
+                "sut_busiest_core_pct": 89.6,
+                "peer_busiest_core_pct": 95.7,
+                "reasons": [
+                  "7.893 Gbit/s is below FAIL 8.000"
+                ],
+                "nic_rx_ratio": 1.0461,
+                "nic_tx_ratio": 1.0089
+              }
+            ]
+          },
+          {
+            "id": "NET-04",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "client",
+            "verdict": "PASS",
+            "reasons": [],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "lan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.409,
+                "goodput_gbps": 1.1761,
+                "pct_of_limit": 99.9,
+                "verdict": "PASS",
+                "retransmits": 1411,
+                "sender_cwnd_max_kib": 948.8,
+                "sut_busiest_core_pct": 97.6,
+                "peer_busiest_core_pct": 40.9,
+                "reasons": [],
+                "nic_rx_ratio": 1.0465,
+                "nic_tx_ratio": 1.0454
+              }
+            ]
+          },
+          {
+            "id": "NET-05",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "client",
+            "verdict": "WARN",
+            "reasons": [
+              "8.731 Gbit/s is between FAIL 8.000 and PASS 9.000"
+            ],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "n5-max\u2192lan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.731,
+                "goodput_gbps": 1.0914,
+                "pct_of_limit": 92.7,
+                "verdict": "WARN",
+                "retransmits": 0,
+                "sender_cwnd_max_kib": 4228.0,
+                "sut_busiest_core_pct": 95.6,
+                "peer_busiest_core_pct": 75.7,
+                "reasons": [
+                  "8.731 Gbit/s is between FAIL 8.000 and PASS 9.000"
+                ],
+                "nic_rx_ratio": 1.0459,
+                "nic_tx_ratio": 1.0081
+              }
+            ]
+          },
+          {
+            "id": "NET-06",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "client",
+            "verdict": "WARN",
+            "reasons": [
+              "8.908 Gbit/s is between FAIL 8.000 and PASS 9.000"
+            ],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "lan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.394,
+                "goodput_gbps": 1.1743,
+                "pct_of_limit": 99.8,
+                "verdict": "PASS",
+                "retransmits": 592,
+                "sender_cwnd_max_kib": 1084.6,
+                "sut_busiest_core_pct": 91.9,
+                "peer_busiest_core_pct": 68.5,
+                "reasons": [],
+                "nic_rx_ratio": 1.0479,
+                "nic_tx_ratio": 1.0466
+              },
+              {
+                "direction": "n5-max\u2192lan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.908,
+                "goodput_gbps": 1.1135,
+                "pct_of_limit": 94.6,
+                "verdict": "WARN",
+                "retransmits": 0,
+                "sender_cwnd_max_kib": 2859.2,
+                "sut_busiest_core_pct": 91.9,
+                "peer_busiest_core_pct": 68.5,
+                "reasons": [
+                  "8.908 Gbit/s is between FAIL 8.000 and PASS 9.000"
+                ],
+                "nic_rx_ratio": 1.047,
+                "nic_tx_ratio": 1.0023
+              }
+            ]
+          },
+          {
+            "id": "NET-07",
+            "streams": 4,
+            "duration_s": 120,
+            "client_role": "client",
+            "verdict": "WARN",
+            "reasons": [
+              "2 one-second intervals below FAIL 8.000"
+            ],
+            "limit_gbit_s": 9.4148,
+            "pass_gbit_s": 9.0,
+            "fail_below_gbit_s": 8.0,
+            "directions": [
+              {
+                "direction": "lan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.342,
+                "goodput_gbps": 1.1678,
+                "pct_of_limit": 99.2,
+                "verdict": "WARN",
+                "retransmits": 19469,
+                "sender_cwnd_max_kib": 1019.5,
+                "sut_busiest_core_pct": 89.1,
+                "peer_busiest_core_pct": 44.0,
+                "reasons": [
+                  "2 one-second intervals below FAIL 8.000"
+                ],
+                "nic_rx_ratio": 1.0535,
+                "nic_tx_ratio": 1.0479
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "storage-vlan",
+        "label": "10GbE client on the storage VLAN",
+        "vlan_tagged": true,
+        "mtu": 1500,
+        "link_mbps": 10000,
+        "tcp_ceiling_gbit_s": 9.3904,
+        "rtt": [
+          {
+            "direction": "vlan-client\u2192n5-max",
+            "received": 100,
+            "transmitted": 100,
+            "min_ms": 0.095,
+            "avg_ms": 0.137,
+            "max_ms": 0.214,
+            "mdev_ms": 0.026,
+            "verdict": "PASS"
+          },
+          {
+            "direction": "n5-max\u2192vlan-client",
+            "received": 100,
+            "transmitted": 100,
+            "min_ms": 0.122,
+            "avg_ms": 0.177,
+            "max_ms": 0.26,
+            "mdev_ms": 0.025,
+            "verdict": "PASS"
+          }
+        ],
+        "cases": [
+          {
+            "id": "NET-02",
+            "streams": 1,
+            "duration_s": 30,
+            "client_role": "client",
+            "verdict": "PASS",
+            "reasons": [],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "vlan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.329,
+                "goodput_gbps": 1.1661,
+                "pct_of_limit": 99.3,
+                "verdict": "PASS",
+                "retransmits": 4121,
+                "sender_cwnd_max_kib": 1100.1,
+                "sut_busiest_core_pct": 85.0,
+                "peer_busiest_core_pct": 43.1,
+                "reasons": [],
+                "nic_rx_ratio": 1.0531,
+                "nic_tx_ratio": 1.0527
+              }
+            ]
+          },
+          {
+            "id": "NET-03",
+            "streams": 1,
+            "duration_s": 30,
+            "client_role": "client",
+            "verdict": "WARN",
+            "reasons": [
+              "8.654 Gbit/s is between FAIL 7.979 and PASS 8.977"
+            ],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "n5-max\u2192vlan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.654,
+                "goodput_gbps": 1.0817,
+                "pct_of_limit": 92.2,
+                "verdict": "WARN",
+                "retransmits": 17707,
+                "sender_cwnd_max_kib": 1655.9,
+                "sut_busiest_core_pct": 96.3,
+                "peer_busiest_core_pct": 41.9,
+                "reasons": [
+                  "8.654 Gbit/s is between FAIL 7.979 and PASS 8.977"
+                ],
+                "nic_rx_ratio": 1.0483,
+                "nic_tx_ratio": 1.0022
+              }
+            ]
+          },
+          {
+            "id": "NET-04",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "client",
+            "verdict": "PASS",
+            "reasons": [],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "vlan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.356,
+                "goodput_gbps": 1.1695,
+                "pct_of_limit": 99.6,
+                "verdict": "PASS",
+                "retransmits": 12580,
+                "sender_cwnd_max_kib": 688.6,
+                "sut_busiest_core_pct": 96.3,
+                "peer_busiest_core_pct": 46.1,
+                "reasons": [],
+                "nic_rx_ratio": 1.0478,
+                "nic_tx_ratio": 1.0482
+              }
+            ]
+          },
+          {
+            "id": "NET-05",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "client",
+            "verdict": "WARN",
+            "reasons": [
+              "8.682 Gbit/s is between FAIL 7.979 and PASS 8.977"
+            ],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "n5-max\u2192vlan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.682,
+                "goodput_gbps": 1.0853,
+                "pct_of_limit": 92.5,
+                "verdict": "WARN",
+                "retransmits": 29002,
+                "sender_cwnd_max_kib": 691.5,
+                "sut_busiest_core_pct": 49.7,
+                "peer_busiest_core_pct": 47.6,
+                "reasons": [
+                  "8.682 Gbit/s is between FAIL 7.979 and PASS 8.977"
+                ],
+                "nic_rx_ratio": 1.0495,
+                "nic_tx_ratio": 1.0108
+              }
+            ]
+          },
+          {
+            "id": "NET-06",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "client",
+            "verdict": "FAIL",
+            "reasons": [
+              "7.582 Gbit/s is below FAIL 7.979"
+            ],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "vlan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.259,
+                "goodput_gbps": 1.1574,
+                "pct_of_limit": 98.6,
+                "verdict": "PASS",
+                "retransmits": 8813,
+                "sender_cwnd_max_kib": 591.1,
+                "sut_busiest_core_pct": 30.5,
+                "peer_busiest_core_pct": 50.2,
+                "reasons": [],
+                "nic_rx_ratio": 1.0515,
+                "nic_tx_ratio": 1.0464
+              },
+              {
+                "direction": "n5-max\u2192vlan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 7.582,
+                "goodput_gbps": 0.9477,
+                "pct_of_limit": 80.7,
+                "verdict": "FAIL",
+                "retransmits": 19678,
+                "sender_cwnd_max_kib": 735.3,
+                "sut_busiest_core_pct": 30.5,
+                "peer_busiest_core_pct": 50.2,
+                "reasons": [
+                  "7.582 Gbit/s is below FAIL 7.979"
+                ],
+                "nic_rx_ratio": 1.0514,
+                "nic_tx_ratio": 1.0096
+              }
+            ]
+          },
+          {
+            "id": "NET-07",
+            "streams": 4,
+            "duration_s": 120,
+            "client_role": "client",
+            "verdict": "WARN",
+            "reasons": [
+              "1 one-second intervals below FAIL 7.979"
+            ],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "vlan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.321,
+                "goodput_gbps": 1.1651,
+                "pct_of_limit": 99.3,
+                "verdict": "WARN",
+                "retransmits": 96400,
+                "sender_cwnd_max_kib": 814.5,
+                "sut_busiest_core_pct": 27.1,
+                "peer_busiest_core_pct": 17.5,
+                "reasons": [
+                  "1 one-second intervals below FAIL 7.979"
+                ],
+                "nic_rx_ratio": 1.0507,
+                "nic_tx_ratio": 1.0491
+              }
+            ]
+          },
+          {
+            "id": "NET-02",
+            "streams": 1,
+            "duration_s": 30,
+            "client_role": "n5-max",
+            "verdict": "WARN",
+            "reasons": [
+              "8.676 Gbit/s is between FAIL 7.979 and PASS 8.977"
+            ],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "n5-max\u2192vlan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.676,
+                "goodput_gbps": 1.0845,
+                "pct_of_limit": 92.4,
+                "verdict": "WARN",
+                "retransmits": 22052,
+                "sender_cwnd_max_kib": 1759.1,
+                "sut_busiest_core_pct": 79.0,
+                "peer_busiest_core_pct": 74.6,
+                "reasons": [
+                  "8.676 Gbit/s is between FAIL 7.979 and PASS 8.977"
+                ],
+                "nic_rx_ratio": 1.0476,
+                "nic_tx_ratio": 1.0043
+              }
+            ]
+          },
+          {
+            "id": "NET-03",
+            "streams": 1,
+            "duration_s": 30,
+            "client_role": "n5-max",
+            "verdict": "PASS",
+            "reasons": [],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "vlan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.35,
+                "goodput_gbps": 1.1687,
+                "pct_of_limit": 99.6,
+                "verdict": "PASS",
+                "retransmits": 4471,
+                "sender_cwnd_max_kib": 1117.1,
+                "sut_busiest_core_pct": 97.7,
+                "peer_busiest_core_pct": 64.5,
+                "reasons": [],
+                "nic_rx_ratio": 1.0462,
+                "nic_tx_ratio": 1.0458
+              }
+            ]
+          },
+          {
+            "id": "NET-04",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "n5-max",
+            "verdict": "WARN",
+            "reasons": [
+              "8.655 Gbit/s is between FAIL 7.979 and PASS 8.977"
+            ],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "n5-max\u2192vlan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.655,
+                "goodput_gbps": 1.0819,
+                "pct_of_limit": 92.2,
+                "verdict": "WARN",
+                "retransmits": 29727,
+                "sender_cwnd_max_kib": 721.2,
+                "sut_busiest_core_pct": 89.2,
+                "peer_busiest_core_pct": 57.1,
+                "reasons": [
+                  "8.655 Gbit/s is between FAIL 7.979 and PASS 8.977"
+                ],
+                "nic_rx_ratio": 1.0478,
+                "nic_tx_ratio": 1.0028
+              }
+            ]
+          },
+          {
+            "id": "NET-05",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "n5-max",
+            "verdict": "PASS",
+            "reasons": [],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "vlan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.195,
+                "goodput_gbps": 1.1494,
+                "pct_of_limit": 97.9,
+                "verdict": "PASS",
+                "retransmits": 20580,
+                "sender_cwnd_max_kib": 750.9,
+                "sut_busiest_core_pct": 70.3,
+                "peer_busiest_core_pct": 66.2,
+                "reasons": [],
+                "nic_rx_ratio": 1.0643,
+                "nic_tx_ratio": 1.0644
+              }
+            ]
+          },
+          {
+            "id": "NET-06",
+            "streams": 4,
+            "duration_s": 30,
+            "client_role": "n5-max",
+            "verdict": "WARN",
+            "reasons": [
+              "8.167 Gbit/s is between FAIL 7.979 and PASS 8.977"
+            ],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "n5-max\u2192vlan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.167,
+                "goodput_gbps": 1.0209,
+                "pct_of_limit": 87.0,
+                "verdict": "WARN",
+                "retransmits": 19800,
+                "sender_cwnd_max_kib": 657.5,
+                "sut_busiest_core_pct": 32.9,
+                "peer_busiest_core_pct": 25.7,
+                "reasons": [
+                  "8.167 Gbit/s is between FAIL 7.979 and PASS 8.977"
+                ],
+                "nic_rx_ratio": 1.0606,
+                "nic_tx_ratio": 1.0102
+              },
+              {
+                "direction": "vlan-client\u2192n5-max",
+                "sut_role": "receiver",
+                "goodput_gbit_s": 9.278,
+                "goodput_gbps": 1.1598,
+                "pct_of_limit": 98.8,
+                "verdict": "PASS",
+                "retransmits": 13555,
+                "sender_cwnd_max_kib": 582.6,
+                "sut_busiest_core_pct": 32.9,
+                "peer_busiest_core_pct": 25.7,
+                "reasons": [],
+                "nic_rx_ratio": 1.0537,
+                "nic_tx_ratio": 1.0511
+              }
+            ]
+          },
+          {
+            "id": "NET-07",
+            "streams": 4,
+            "duration_s": 120,
+            "client_role": "n5-max",
+            "verdict": "WARN",
+            "reasons": [
+              "8.685 Gbit/s is between FAIL 7.979 and PASS 8.977"
+            ],
+            "limit_gbit_s": 9.3904,
+            "pass_gbit_s": 8.9767,
+            "fail_below_gbit_s": 7.9792,
+            "directions": [
+              {
+                "direction": "n5-max\u2192vlan-client",
+                "sut_role": "sender",
+                "goodput_gbit_s": 8.685,
+                "goodput_gbps": 1.0856,
+                "pct_of_limit": 92.5,
+                "verdict": "WARN",
+                "retransmits": 108679,
+                "sender_cwnd_max_kib": 782.0,
+                "sut_busiest_core_pct": 31.6,
+                "peer_busiest_core_pct": 28.7,
+                "reasons": [
+                  "8.685 Gbit/s is between FAIL 7.979 and PASS 8.977"
+                ],
+                "nic_rx_ratio": 1.0484,
+                "nic_tx_ratio": 1.0023
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "flags": [
+      "iperf3 TCP goodput on one 10 Gb/s link at MTU 1500, both an access-LAN client and a storage-VLAN client, each direction.",
+      "The box has two 10GbE ports; only one link was used per path. Dual-port aggregation was not measured.",
+      "PASS is at least 9.0 Gbit/s (scaled slightly down on a VLAN tag); FAIL is below 8.0 Gbit/s (same scale). WARN is between the two, or a stability flag on the 120 s case.",
+      "Failed directions (N5 MAX was the sender in each): 7.893 Gbit/s n5-max\u2192lan-client on access-lan NET-03 (1-stream), below the 8.0 Gbit/s floor; 7.582 Gbit/s n5-max\u2192vlan-client on storage-vlan NET-06 (4-stream), below the 7.9792 Gbit/s floor.",
+      "Several other directions are WARN. Retransmit counts are often high, especially on the longer NET-07 runs.",
+      "When the N5 MAX is receiving near line rate, one of its cores is often 85\u201399% busy.",
+      "SMB was not measured. Jumbo frames were not measured."
+    ],
+    "not_measured": [
+      "SMB",
+      "jumbo MTU",
+      "2x10GbE aggregation"
+    ]
+  },
+  "net_files": {
+    "measured": "2026-12-02",
+    "link": "one 10G link, storage VLAN, MTU 1500, sha256 verified at the receiver",
+    "transfers": [
+      {
+        "id": "NET-08",
+        "tool": "NFS",
+        "role": "n5-receives",
+        "bytes": 31457991680,
+        "gbytes_per_s": 0.938,
+        "gbit_per_s": 7.503,
+        "durable_gbit_per_s": 7.464,
+        "verdict": "PASS"
+      },
+      {
+        "id": "NET-08",
+        "tool": "NFS",
+        "role": "n5-sends",
+        "bytes": 31457991680,
+        "gbytes_per_s": 0.425,
+        "gbit_per_s": 3.402,
+        "durable_gbit_per_s": 3.393,
+        "verdict": "PASS"
+      },
+      {
+        "id": "NET-09",
+        "tool": "rsync over ssh",
+        "role": "n5-receives",
+        "bytes": 31457991680,
+        "gbytes_per_s": 0.632,
+        "gbit_per_s": 5.052,
+        "durable_gbit_per_s": 5.005,
+        "verdict": "PASS"
+      },
+      {
+        "id": "NET-09",
+        "tool": "rsync over ssh",
+        "role": "n5-sends",
+        "bytes": 31457991680,
+        "gbytes_per_s": 0.443,
+        "gbit_per_s": 3.546,
+        "durable_gbit_per_s": 2.924,
+        "verdict": "PASS"
+      },
+      {
+        "id": "NET-10",
+        "tool": "scp",
+        "role": "n5-receives",
+        "bytes": 31457991680,
+        "gbytes_per_s": 0.613,
+        "gbit_per_s": 4.901,
+        "durable_gbit_per_s": 4.883,
+        "verdict": "PASS"
+      },
+      {
+        "id": "NET-10",
+        "tool": "scp",
+        "role": "n5-sends",
+        "bytes": 31457991680,
+        "gbytes_per_s": 0.601,
+        "gbit_per_s": 4.807,
+        "durable_gbit_per_s": 3.771,
+        "verdict": "PASS"
+      }
+    ]
+  },
+  "net_tuning": {
+    "measured": "2026-12-04",
+    "note": "No tuning setting was kept on the N5 MAX. The end state differs from the stock run in client and switch settings.",
+    "n5_sends": [
+      {
+        "peer": "vlan-client",
+        "id": "NET-02",
+        "what": "one stream",
+        "goodput_gbit_s": 6.556,
+        "verdict": "FAIL"
+      },
+      {
+        "peer": "vlan-client",
+        "id": "NET-06",
+        "what": "4+4 streams both ways",
+        "goodput_gbit_s": 6.24,
+        "verdict": "FAIL"
+      },
+      {
+        "peer": "lan-client",
+        "id": "NET-02",
+        "what": "one stream",
+        "goodput_gbit_s": 8.406,
+        "verdict": "WARN"
+      },
+      {
+        "peer": "lan-client",
+        "id": "NET-06",
+        "what": "4+4 streams both ways",
+        "goodput_gbit_s": 8.828,
+        "verdict": "WARN"
+      }
+    ]
+  },
+  "hdd_extra": {
+    "measured": "2026-12-03",
+    "per_drive": {
+      "seq_outer_min_mbps": 270.899883,
+      "seq_outer_max_mbps": 275.404406,
+      "seq_inner_min_mbps": 119.819818,
+      "seq_inner_max_mbps": 134.281641,
+      "rand_qd32_min_iops": 204.539412,
+      "rand_qd32_max_iops": 207.938881
+    },
+    "all_five_read_gbps": 1.3679,
+    "allocated_tb": 4.537,
+    "scrub": {
+      "minutes": 57.4,
+      "errors": 0
+    },
+    "resilver": {
+      "minutes": 81.0,
+      "layout": "raidz1"
+    },
+    "degraded": {
+      "seq_j1_pct": 99.7,
+      "seq_j4_pct": 104.6,
+      "realfile_pct": 100.0,
+      "sha256_mismatches": 0
+    },
+    "fill": {
+      "tb": 3.645,
+      "files_verified": 139675,
+      "files_listed": 139678
+    },
+    "nfs": {
+      "read_gbps": 0.514,
+      "write_gbps": 0.557
+    }
+  }
 }

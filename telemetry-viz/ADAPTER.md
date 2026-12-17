@@ -4,8 +4,8 @@
 
 | Source | Path | Badge | Default |
 |---|---|---|---|
-| **CELL1 single** | `data/cell1-single/` from `2026-09-11-20.54-storage.dendrite-sut` (`mode=full`, `layout=stage1-single-full`) | **CELL1 · single · provisional** | **yes** (when pack present) |
-| **Calibrate** | `data/calibration/` from `2026-09-11-19.41-storage.dendrite-sut` (`mode=calibrate`, `layout=stage1-raidz2-calibrate`) | **CALIBRATE · provisional** | toggle |
+| **CELL1 single** | `data/cell1-single/` (`mode=full`, `layout=stage1-single-full`) | **CELL1 · single · provisional** | **yes** (when pack present) |
+| **Calibrate** | `data/calibration/` (`mode=calibrate`, `layout=stage1-raidz2-calibrate`) | **CALIBRATE · provisional** | toggle |
 | **Simulator (Stage 1)** | `data/stage1/` + `catalog.json` (cells 0–12; cell0/1 alias calibrate/cell1) | **SIM · … · provisional** | toggle + cell chip grid |
 | **DEMO** | `js/demoTelemetry.js` | **DEMO · provisional** | fallback |
 
@@ -13,7 +13,7 @@
 
 **Policy:** do **not** ingest in-flight STO slices — cell seal only.
 
-**Schema:** field meanings follow lab `docs/result-schema.md`. Packs are sanitized projections (SN labels only).
+**Schema:** field meanings follow the result schema. Packs are sanitized projections (SN labels only).
 
 ---
 
@@ -58,7 +58,7 @@ Bases: `N5Calibration.PACKS.cell1` · `N5Calibration.PACKS.calibrate` · `N5Cali
 
 ## result.json (schema-aligned)
 
-Canonical table: `docs/result-schema.md`. Viz-relevant top-level keys used by the pack:
+Viz-relevant top-level keys used by the pack:
 
 | key | example | viz use |
 |---|---|---|
@@ -74,7 +74,7 @@ Canonical table: `docs/result-schema.md`. Viz-relevant top-level keys used by th
 | `tests.<case>.rails.steadiness` | plateau proof | optional HUD (incomplete ⇒ provisional) |
 | `tests.<case>.thermal` | — | **cell 2+** when present |
 
-Labels: drives are **SN1..SN4** (`campaign/topology-4wide.json` maps label → nvme → PCI/root port).
+Labels: drives are **SN1..SN5** (or OSDISK when the ×4 seat is not a pool member).
 Deprecated protocol-A runs must not be charted.
 
 ---
@@ -82,8 +82,8 @@ Deprecated protocol-A runs must not be charted.
 ## Real sampler CSV column map (cell seal)
 
 Comment lines (`# …`) then header. **Controller indices are sparse:**
-members `nvme0n1`, `nvme1n1`, `nvme3n1`, `nvme4n1`; **`nvme2` = OSDISK** on the ×4 seat
-(`campaign/topology-4wide.json`). Do **not** assume dense `nvme0..nvme3` ↔ members[0..3].
+members `nvme0n1`, `nvme1n1`, `nvme3n1`, `nvme4n1`; **`nvme2` = OSDISK** on the ×4 seat.
+Do **not** assume dense `nvme0..nvme3` ↔ members[0..3].
 
 | Concept | CSV column(s) | Pack / normalize |
 |---|---|---|
@@ -101,7 +101,7 @@ Rebuild:
 ```bash
 python3 scripts/build-calibration-pack.py   # calibrate defaults
 python3 scripts/build-calibration-pack.py \
-  --result-dir results/2026-09-11-20.54-storage.dendrite-sut \
+  --result-dir <sealed-cell> \
   --out site/telemetry-viz/data/cell1-single \
   --profile cell1-single
 ```
@@ -139,7 +139,7 @@ Legacy aliases in `normalize.js`: `slot-x4`→`os-x4`, `backside-a`→`opp-a`, `
 
 ## Cell-2 fields (schema afternoon — optional)
 
-From `docs/result-schema.md` / first stage-1 cell 2:
+From the result schema / first stage-1 cell 2:
 
 - `tests.<case>.thermal` — `baseline_c`, `pre_min_c`, `decision`, `before_c`/`after_c`/`max_during_c`,
   `lead_in_10s`/`lead_out_10s`, `idle_before_s`/`idle_after_s`
@@ -158,11 +158,11 @@ unless Publisher says so).
 3. Packs: `storySealed=false`; badges **CELL1 · single · provisional** / **CALIBRATE · provisional**.
 4. Public Pages: SN / OSDISK labels or hide — never full serials or `/dev/disk/...` paths.
 5. Promote **sanitized pack only** to the public repo — never raw `results/` trees.
-6. Do not chart `results/deprecated-fixed60/` (protocol A).
+6. Do not chart deprecated protocol-A runs.
 7. Cell1 `nActive=1` / `activeRoles=['face3-mid']` — only one board seat glows.
 
 
-## Platform sensors (`docs/sensor-schema.md`)
+## Platform sensors
 
 Pack ticks may include `platform` (joined when present):
 

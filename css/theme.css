@@ -1,13 +1,19 @@
-/* N5 MAX — shared light/dark theme tokens + chrome
+/* N5 MAX: shared light/dark theme tokens + chrome.
  *
- * LIGHT  = Story/Matrix editorial stone (styles.css heritage)
- * DARK   = M.2 lab charcoal + teal (telemetry-viz heritage)
+ * Three layers, top to bottom:
+ *   1. BRAND LAYER  (--brand-*)  Reckless Systems palette, light + dark. The only place brand colour
+ *                                lives. To re-skin the site (e.g. Bynoe teal, or a future theme), swap
+ *                                the --brand-* values in the three mode blocks below; nothing else.
+ *   2. DATA LAYER   (--raid10 ...) Layout / series colours. Fixed meaning on every page and chart;
+ *                                not brand colours, never swapped with the brand.
+ *   3. SEMANTIC LAYER (--bg, --ink, --accent ...) Declared once in :root as var(--brand-*), so pages
+ *                                and charts only ever name semantic or data tokens.
  *
- * Usage: set <html data-theme="light|dark"> via site/js/theme.js
- *        (localStorage key: n5-theme). Falls back to prefers-color-scheme.
+ * Mode blocks: :root (light), html[data-theme="dark"], and the prefers-color-scheme block, which must
+ * equal the explicit dark block (scripts/site/test_site.py checks it).
+ * Usage: set <html data-theme="light|dark"> via site/js/theme.js (localStorage key: n5-theme).
+ * Rationale, contrast ratios and rules: DESIGN.md. Brand book section: BRAND.md.
  */
-
-
 
 /* Self-hosted Intel One Mono (SIL OFL) — measured / fixed-width face */
 @font-face {
@@ -101,52 +107,67 @@
   font-display: swap;
 }
 
+/* ═════════════════════════════ LIGHT ═════════════════════════════ */
 :root {
-  /* —— Light (editorial) —— */
-  --bg: #f4f1ec;
-  --bg-elevated: #faf8f5;
-  --surface: #ffffff;
-  --ink: #1a1917;
-  --ink-soft: #3d3a36;
-  --muted: #6b665e;
-  --faint: #9a948a;
-  --line: rgba(26, 25, 23, 0.08);
-  --line-strong: rgba(26, 25, 23, 0.14);
-  --shadow: 0 1px 2px rgba(26, 25, 23, 0.04), 0 8px 24px rgba(26, 25, 23, 0.06);
-  --shadow-card: 0 1px 3px rgba(26, 25, 23, 0.05), 0 12px 32px rgba(26, 25, 23, 0.07);
+  color-scheme: light;
 
-  /* Brand accents — same family both themes */
+  /* 1 · BRAND LAYER: Reckless Systems, light. Brand book "Reckless Systems · Colour tokens · light". */
+  --brand-page: #ffffff;            /* brand bg */
+  --brand-band: #f6f6f6;            /* brand surface: alternate bands, table heads, wells */
+  --brand-card: #ffffff;            /* cards sit white on the page and on bands, with a border */
+  --brand-border: #e0e0e0;          /* brand border */
+  --brand-border-subtle: #ebebeb;
+  --brand-text: #2b2b2b;            /* brand text, charcoal, 14.16:1 */
+  --brand-text-soft: #444444;       /* 9.74:1 */
+  --brand-tertiary: #6b6b6b;        /* brand tertiary, 5.33:1 */
+  --brand-faint: #9a9a9a;           /* decoration / disabled only (2.82:1, never text) */
+  --brand-secondary: #b66a32;       /* brand secondary, muted Bitcoin orange: rules, marks, large text */
+  --brand-secondary-text: #9c5626;  /* brand secondary-text: small accent text, links (5.57:1) */
+  --brand-on-secondary: #ffffff;
+  --brand-secondary-rgb: 182, 106, 50;
+  --brand-text-rgb: 43, 43, 43;
+  --brand-nav: rgba(255, 255, 255, 0.88);
+  --brand-inverse: #ffffff;
+  --brand-shadow: 0 1px 2px rgba(43, 43, 43, 0.05), 0 6px 18px rgba(43, 43, 43, 0.06);
+  --brand-shadow-card: 0 1px 2px rgba(43, 43, 43, 0.06), 0 10px 28px rgba(43, 43, 43, 0.07);
+  /* Non-layout chart series (metrics, backends, models). Copper = the emphasised series. */
+  --brand-chart-1: #b66a32;
+  --brand-chart-2: #808080;
+  --brand-chart-3: #444444;
+  --tier-nvme: var(--brand-chart-1);
+  --tier-nvme-soft: #deb99a;
+  --tier-hdd: var(--brand-chart-2);
+  --tier-hdd-soft: #bdbdbd;
+
+  /* 2 · DATA LAYER, light. Darker members of each dark hue so labels clear AA on the page. */
   --raid10: #E86A2B;
   --raid10-soft: rgba(232, 106, 43, 0.12);
   --raid10-mid: rgba(232, 106, 43, 0.22);
   --raidz1: #1FA6A0;
   --raidz1-soft: rgba(31, 166, 160, 0.12);
   --raidz1-mid: rgba(31, 166, 160, 0.22);
-
-  /* Hero washes / chrome helpers */
   --wash-raid10: rgba(232, 106, 43, 0.07);
   --wash-raidz1: rgba(31, 166, 160, 0.07);
-  --nav-bg: rgba(244, 241, 236, 0.82);
-  --hover-fill: rgba(26, 25, 23, 0.06);
-  --hover-fill-soft: rgba(26, 25, 23, 0.03);
-  --code-bg: rgba(26, 25, 23, 0.06);
-  --overlay: rgba(26, 25, 23, 0.55);
-  --ink-inverse: #f4f1ec;
-
-  /* Matrix status (readable on light) */
+  --btrfs: #7c3aed;
+  --mdadm: #1d4ed8;
+  --vendor: #7a5f00;
+  --raidz2: #115e59;
+  --control: #5b6470;
+  --series-alt: #be185d;
+  --model-1: #a16207;
+  --model-2: #4d7c0f;
+  --model-3: #2b2b2b;
+  --model-4: #0369a1;
+  --model-5: #9f1239;
+  --grid: #ebebeb;
+  --link: var(--brand-secondary-text);
   --st-pending: #9a948a;
   --st-running: #3b82f6;
   --st-passed: #16a34a;
   --st-failed: #dc2626;
   --st-blocked: #d97706;
-
-  /* Lab aliases → shared (light) */
-  --bg-panel: var(--surface);
-  --border: #d9d4cb;
-  --border-subtle: #e8e4dc;
-  --text: var(--ink);
-  --text-muted: var(--muted);
-  --text-dim: var(--faint);
+  --warn: var(--st-blocked);
+  --bad: var(--st-failed);
   --teal: #1FA6A0;
   --teal-dim: #178a85;
   --teal-glow: rgba(31, 166, 160, 0.28);
@@ -154,70 +175,130 @@
   --heat-cold: #3b82f6;
   --heat-mid: #f59e0b;
   --heat-hot: #ef4444;
-  --demo-chip: #b45309;
+  --demo-chip: #9a4708;
   --demo-bg: rgba(180, 83, 9, 0.1);
   --rail-read: #1FA6A0;
   --rail-write: #3b82f6;
 
-  /* Fonts / radii shared (also in styles.css) */
+  /* 3 · SEMANTIC LAYER: declared once; every mode resolves through the brand layer. */
+  --bg: var(--brand-page);
+  --bg-elevated: var(--brand-band);
+  --surface: var(--brand-card);
+  --ink: var(--brand-text);
+  --ink-soft: var(--brand-text-soft);
+  --muted: var(--brand-tertiary);
+  --faint: var(--brand-faint);
+  --border: var(--brand-border);
+  --border-subtle: var(--brand-border-subtle);
+  --line: rgba(var(--brand-text-rgb), 0.09);
+  --line-strong: rgba(var(--brand-text-rgb), 0.16);
+  --shadow: var(--brand-shadow);
+  --shadow-card: var(--brand-shadow-card);
+  --accent: var(--brand-secondary);
+  --accent-text: var(--brand-secondary-text);
+  --on-accent: var(--brand-on-secondary);
+  --accent-soft: rgba(var(--brand-secondary-rgb), 0.1);
+  --accent-mid: rgba(var(--brand-secondary-rgb), 0.22);
+  --nav-bg: var(--brand-nav);
+  --hover-fill: rgba(var(--brand-text-rgb), 0.06);
+  --hover-fill-soft: rgba(var(--brand-text-rgb), 0.03);
+  --code-bg: rgba(var(--brand-text-rgb), 0.06);
+  --overlay: rgba(0, 0, 0, 0.55);
+  --ink-inverse: var(--brand-inverse);
+  --chart-1: var(--brand-chart-1);
+  --chart-2: var(--brand-chart-2);
+  --chart-3: var(--brand-chart-3);
+  --ai-hip: var(--chart-1);
+  --ai-vulkan: var(--chart-2);
+
+  /* Lab aliases (telemetry-viz, matrix) */
+  --bg-panel: var(--surface);
+  --text: var(--ink);
+  --text-muted: var(--muted);
+  --text-dim: var(--faint);
+
+  /* Type, radii, motion */
   --font: "Ubuntu", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --display: "Orbitron", ui-sans-serif, system-ui, sans-serif;
+  --display: "Orbitron", "Ubuntu", ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--display);
   --mono: "Intel One Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --radius: 14px;
-  --radius-sm: 10px;
+  --radius: 10px;
+  --radius-sm: 6px;
   --radius-pill: 999px;
+  --rule: 2px;
   --max: 1120px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 72px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --provisional-h: 0px;
-  color-scheme: light;
 }
 
-/* Dark = M.2 lab charcoal + teal, sitewide */
+/* ═════════════════════════════ DARK ═════════════════════════════ */
 html[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0e1114;
-  --bg-elevated: #1c2329;
-  --surface: #151a1f;
-  --ink: #d6dde3;
-  --ink-soft: #b8c2ca;
-  --muted: #7a8792;
-  --faint: #556069;
-  --line: rgba(214, 221, 227, 0.1);
-  --line-strong: rgba(214, 221, 227, 0.16);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.45);
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.5);
 
+  /* 1 · BRAND LAYER: Reckless Systems, dark. */
+  --brand-page: #1c1c1c;
+  --brand-band: #212121;
+  --brand-card: #262626;
+  --brand-border: #3a3a3a;
+  --brand-border-subtle: #303030;
+  --brand-text: #e6e6e6;
+  --brand-text-soft: #cfcfcf;
+  --brand-tertiary: #a3a3a3;
+  --brand-faint: #6e6e6e;
+  --brand-secondary: #d08a55;
+  --brand-secondary-text: #d08a55;
+  --brand-on-secondary: #1c1c1c;
+  --brand-secondary-rgb: 208, 138, 85;
+  --brand-text-rgb: 230, 230, 230;
+  --brand-nav: rgba(28, 28, 28, 0.9);
+  --brand-inverse: #1c1c1c;
+  --brand-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.4);
+  --brand-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.45);
+  --brand-chart-1: #d08a55;
+  --brand-chart-2: #bdbdbd;
+  --brand-chart-3: #e6e6e6;
+  --tier-nvme: var(--brand-chart-1);
+  --tier-nvme-soft: #8a5a35;
+  --tier-hdd: var(--brand-chart-2);
+  --tier-hdd-soft: #7d7d7d;
+
+  /* 2 · DATA LAYER, dark (canonical: the final report). */
   --raid10: #E86A2B;
   --raid10-soft: rgba(232, 106, 43, 0.18);
   --raid10-mid: rgba(232, 106, 43, 0.32);
   --raidz1: #2dd4bf;
   --raidz1-soft: rgba(45, 212, 191, 0.14);
   --raidz1-mid: rgba(45, 212, 191, 0.28);
-
   --wash-raid10: rgba(232, 106, 43, 0.09);
   --wash-raidz1: rgba(45, 212, 191, 0.08);
-  --nav-bg: rgba(14, 17, 20, 0.88);
-  --hover-fill: rgba(214, 221, 227, 0.08);
-  --hover-fill-soft: rgba(214, 221, 227, 0.04);
-  --code-bg: rgba(214, 221, 227, 0.08);
-  --overlay: rgba(0, 0, 0, 0.65);
-  --ink-inverse: #0e1114;
-
-  /* Status — brighter on charcoal */
+  --btrfs: #a78bfa;
+  --mdadm: #60a5fa;
+  --vendor: #facc15;
+  --raidz2: #7ee8d6;
+  --control: #8b949e;
+  --series-alt: #f472b6;
+  --model-1: #f5c9a3;
+  --model-2: #a3e635;
+  --model-3: #e6e6e6;
+  --model-4: #7dd3fc;
+  --model-5: #fca5a5;
+  --grid: #333333;
+  --link: var(--brand-secondary-text);
   --st-pending: #8b95a0;
   --st-running: #60a5fa;
   --st-passed: #4ade80;
   --st-failed: #f87171;
   --st-blocked: #fbbf24;
-
-  /* Lab palette (canonical dark) */
-  --bg-panel: #151a1f;
-  --border: #2a343c;
-  --border-subtle: #222a31;
-  --text: #d6dde3;
-  --text-muted: #7a8792;
-  --text-dim: #556069;
+  --warn: var(--st-blocked);
+  --bad: var(--st-failed);
   --teal: #2dd4bf;
   --teal-dim: #1a9e8f;
   --teal-glow: rgba(45, 212, 191, 0.35);
@@ -229,25 +310,38 @@ html[data-theme="dark"] {
   --demo-bg: rgba(251, 191, 36, 0.12);
   --rail-read: #2dd4bf;
   --rail-write: #60a5fa;
-
-  /* Lab uses tighter radius; keep structural radii from light for Story/Matrix.
-     Lab page overrides --radius locally. */
+  --overlay: rgba(0, 0, 0, 0.65);
 }
 
-/* System preference when no stored / explicit theme yet */
+/* System preference when no stored / explicit theme yet: must equal the dark block above. */
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]):not([data-theme="dark"]) {
-    --bg: #0e1114;
-    --bg-elevated: #1c2329;
-    --surface: #151a1f;
-    --ink: #d6dde3;
-    --ink-soft: #b8c2ca;
-    --muted: #7a8792;
-    --faint: #556069;
-    --line: rgba(214, 221, 227, 0.1);
-    --line-strong: rgba(214, 221, 227, 0.16);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.45);
-    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+    --brand-page: #1c1c1c;
+    --brand-band: #212121;
+    --brand-card: #262626;
+    --brand-border: #3a3a3a;
+    --brand-border-subtle: #303030;
+    --brand-text: #e6e6e6;
+    --brand-text-soft: #cfcfcf;
+    --brand-tertiary: #a3a3a3;
+    --brand-faint: #6e6e6e;
+    --brand-secondary: #d08a55;
+    --brand-secondary-text: #d08a55;
+    --brand-on-secondary: #1c1c1c;
+    --brand-secondary-rgb: 208, 138, 85;
+    --brand-text-rgb: 230, 230, 230;
+    --brand-nav: rgba(28, 28, 28, 0.9);
+    --brand-inverse: #1c1c1c;
+    --brand-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.4);
+    --brand-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.45);
+    --brand-chart-1: #d08a55;
+    --brand-chart-2: #bdbdbd;
+    --brand-chart-3: #e6e6e6;
+    --tier-nvme: var(--brand-chart-1);
+    --tier-nvme-soft: #8a5a35;
+    --tier-hdd: var(--brand-chart-2);
+    --tier-hdd-soft: #7d7d7d;
     --raid10: #E86A2B;
     --raid10-soft: rgba(232, 106, 43, 0.18);
     --raid10-mid: rgba(232, 106, 43, 0.32);
@@ -256,31 +350,38 @@ html[data-theme="dark"] {
     --raidz1-mid: rgba(45, 212, 191, 0.28);
     --wash-raid10: rgba(232, 106, 43, 0.09);
     --wash-raidz1: rgba(45, 212, 191, 0.08);
-    --nav-bg: rgba(14, 17, 20, 0.88);
-    --hover-fill: rgba(214, 221, 227, 0.08);
-    --hover-fill-soft: rgba(214, 221, 227, 0.04);
-    --code-bg: rgba(214, 221, 227, 0.08);
-    --overlay: rgba(0, 0, 0, 0.65);
-    --ink-inverse: #0e1114;
+    --btrfs: #a78bfa;
+    --mdadm: #60a5fa;
+    --vendor: #facc15;
+    --raidz2: #7ee8d6;
+    --control: #8b949e;
+    --series-alt: #f472b6;
+    --model-1: #f5c9a3;
+    --model-2: #a3e635;
+    --model-3: #e6e6e6;
+    --model-4: #7dd3fc;
+    --model-5: #fca5a5;
+    --grid: #333333;
+    --link: var(--brand-secondary-text);
     --st-pending: #8b95a0;
     --st-running: #60a5fa;
     --st-passed: #4ade80;
     --st-failed: #f87171;
     --st-blocked: #fbbf24;
-    --bg-panel: #151a1f;
-    --border: #2a343c;
-    --border-subtle: #222a31;
-    --text: #d6dde3;
-    --text-muted: #7a8792;
-    --text-dim: #556069;
+    --warn: var(--st-blocked);
+    --bad: var(--st-failed);
     --teal: #2dd4bf;
     --teal-dim: #1a9e8f;
     --teal-glow: rgba(45, 212, 191, 0.35);
     --accent-x4: #5eead4;
+    --heat-cold: #3b82f6;
+    --heat-mid: #f59e0b;
+    --heat-hot: #ef4444;
     --demo-chip: #fbbf24;
     --demo-bg: rgba(251, 191, 36, 0.12);
     --rail-read: #2dd4bf;
     --rail-write: #60a5fa;
+    --overlay: rgba(0, 0, 0, 0.65);
   }
 }
 
