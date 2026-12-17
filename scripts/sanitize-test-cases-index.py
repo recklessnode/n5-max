@@ -19,7 +19,7 @@ from pathlib import Path
 
 DROP_LINE_RE = re.compile(
     r"(?i)("
-    r"results/|dendrite-[a-z0-9._-]*sut|drives\.local|/dev/disk/by-id|by-id/|"
+    r"results/|[a-z0-9._-]+-sut|drives\.local|/dev/disk/by-id|by-id/|"
     r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-9a-f]|00:[0-9a-fA-F]{2}\.[0-9a-fA-F]|"
     r"LnkSta|LnkCap|protocol-[ab]-|derived-ramps|suites/storage|lib/atoms|lib/rails|"
     r"bin/dendrite|journal\.jsonl|metrics\.jsonl|fio\s+--|"
@@ -28,7 +28,7 @@ DROP_LINE_RE = re.compile(
     r")"
 )
 INLINE_RE = re.compile(
-    r"(?i)(/dev/disk/by-id/\S+|by-id/\S+|drives\.local|dendrite-[a-z0-9._-]*sut|"
+    r"(?i)(/dev/disk/by-id/\S+|by-id/\S+|drives\.local|[a-z0-9._-]+-sut|"
     r"results/\S+|`?atom_[a-z_]+`?|"
     r"\d+(?:\.\d+)?\s*(?:GB|GiB|MB|MiB)/s|"
     r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-9a-f])"
@@ -39,7 +39,7 @@ GBPS_RE = re.compile(r"(?i)\b(?:read_|write_|bw_)?gbps\b|\bCEILING_GBPS\b")
 PCI_WORD_RE = re.compile(r"(?i)\bPCIe?\b")
 FAMILY_RE = re.compile(r"^([A-Z]+-\d+)")
 FORBIDDEN = (
-    "result_dir", "results/", "by-id", "drives.local", "dendrite-sut", "192.168",
+    "result_dir", "results/", "by-id", "drives.local", "192.168",
     "GB/s", "GiB/s", "MB/s", "MiB/s", "gbps", "CEILING_GBPS", "PCI", "PCIe", "calibrat", "fio --", "atom_",
     "suites/storage", "lib/atoms", "bin/dendrite", "journal.jsonl", "derived-ramps",
 )
