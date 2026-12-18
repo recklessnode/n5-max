@@ -1,0 +1,11 @@
+{
+  "arm": "B",
+  "os": "Fedora Linux 44 (Container Image)",
+  "mesa": "mesa-vulkan-drivers-26.3.2-3.fc44.x86_64",
+  "glslc": "/usr/local/bin/glslc shaderc v2026.5-rc1 v2026.4-24-ga990be0",
+  "loader": "vulkan-loader-1.4.341.0-1.fc44.x86_64,llvm-libs-22.1.8-4.fc44.x86_64",
+  "llama": "7cf1c54a96d4e950ffa614b94babf762803a8de7",
+  "radv": "\tdriverInfo         = Mesa 26.3.2",
+  "kernel_at_container_build": "7.0.2-6-pve",
+  "kernel_during_runs": "7.3.8-1-pve"
+}

@@ -19,10 +19,12 @@ class LookupError_(Exception):
 
 # Sibling data files merged in under their own key. They are not sealed lab results:
 #   external    published figures from other sources (rated specs, other machines' benchmarks), each with its URL
+#   drivers     the driver check: two Mesa/shader-compiler stacks, raw files in data/driver-check/
 #   environment software versions the tests ran under
 #   page        when the page was generated (UTC date and Bitcoin block height), written by scripts/site/stamp.py
 SIBLINGS = {"external": os.path.join(ROOT, "data", "external.json"), "page": os.path.join(ROOT, "data", "page-stamp.json"),
-            "environment": os.path.join(ROOT, "data", "environment.json")}
+            "environment": os.path.join(ROOT, "data", "environment.json"),
+            "drivers": os.path.join(ROOT, "data", "driver-check.json")}
 
 
 def load():

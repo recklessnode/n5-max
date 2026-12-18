@@ -170,6 +170,13 @@ footer{color:var(--report-faint);font-size:12px;border-top:1px solid var(--grid)
 </tbody></table>
 <p><b>Reading.</b> On llama-bench we land 3.5–4.3 % below the vendor’s prefill numbers for three of four models (HIP; gpt-oss-120b 14.4 %) and 9.4–28.7 % below its decode numbers. The vendor’s conditions are unstated, so this is a floor comparison and not a defect claim. Against reviewers using consumer front-ends (Ollama, LM Studio), our llama.cpp numbers are higher, as expected from the leaner engine. Against same-engine community references (Gufo), we match decode and trail prefill by about 8 %. Against newer ROCm toolboxes (kyuz0), we trail prefill by about 12 %. The gap tracks the software stack, not the box.</p>
 <!-- nas-network:start --><p><b>As a NAS.</b> One 10GbE link has a 1.25 GB/s line rate, and measured iperf3 goodput reached 1.1761 GB/s toward the N5 MAX. In the post-cache write state, RAIDZ1 sequential write (0.718 GB/s cold, stage 1) is <i>below</i> that goodput, so sustained large ingest can still be drive-bound on this NM790 population. The hard-drive RAIDZ pools read a single stream below the measured link (0.775 GB/s on RAIDZ2, section 10). The N5 MAX as sender failed the 8 Gbit/s floor twice, down to 7.582 Gbit/s. A single large file copied to the NVMe pool over NFS at 0.938 GB/s (section 10). SMB was not tested.</p><!-- nas-network:end -->
+<h3>5.1 Driver check</h3>
+<p>Other sources run newer graphics drivers than our test image (Mesa 25.3.6-3.fc43, glslc v2026.1). We reran gpt-oss-20b and gpt-oss-120b on Vulkan in two containers on the N5 MAX with the same llama.cpp build (7cf1c54): the test image's stack, and Mesa 26.3.2-3.fc44 with shaderc v2026.5-rc1. One run each on host kernel 7.3.8, nogttspill unset, model loaded through mmap, tokens per second (pp512 / tg128).</p>
+<table class="cmp"><thead><tr><th>Model</th><th>Test-image drivers</th><th>Newer drivers</th></tr></thead><tbody>
+<tr><td>gpt-oss-20b</td><td class="n">1,166.6 / 74.8</td><td class="n">1,135.3 / 73.4</td></tr>
+<tr><td>gpt-oss-120b</td><td class="n">464.1 / 52.9</td><td class="n">479.8 / 54.3</td></tr>
+</tbody></table>
+<p>The newer stack did not change the results beyond about the run-to-run spread. The container runs sit below our sealed figures (a different kernel, mmap loading, one run each), so they compare the two driver sets and are not new headline numbers. Raw files: data/driver-check/.</p>
 </section>
 
 <section id="cross"><h2>6 · Cross-test insights</h2>
