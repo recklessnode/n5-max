@@ -866,6 +866,23 @@ def competitive():
                          ext_src(rec["src"]) + ' <span class="tag">external</span>'])
         blocks.append(f"<h3>{MODEL_NAMES[model]}</h3>" +
                       table(["Machine", "Backend", "Prompt pp512 (tok/s)", "Decode tg128 (tok/s)", "Source"], rows, "data comparison"))
+    arms = DATA["drivers"]["arms"]
+    drows = []
+    for mdl in ("20b", "120b"):
+        row = [f"gpt-oss-{mdl}"]
+        for arm in "AB":
+            q = f"drivers.results.[id={arm}-{mdl}]"
+            row.append(f"{m(q + '.pp512', 'toks')} ± {m(q + '.pp512_sd', 'toks')} / {m(q + '.tg128', 'toks')} ± {m(q + '.tg128_sd', 'toks')}")
+        drows.append(row)
+    driver_html = (
+        "<h3>Driver check</h3>"
+        "<p>Other sources run newer graphics drivers than our test image, so we reran the Vulkan tests with both. "
+        f"The same llama.cpp build ran in two containers on the N5 MAX: Mesa {esc(arms['A']['mesa'])} with glslc {esc(arms['A']['glslc'])} (our test image) "
+        f"and Mesa {esc(arms['B']['mesa'])} with shaderc {esc(arms['B']['glslc'])}. Host kernel Linux 7.3.8. One run each, tokens per second, prompt pp512 / decode tg128.</p>"
+        + table(["Model", f"Mesa {arms['A']['mesa'].split('-')[0]} (test image)", f"Mesa {arms['B']['mesa'].split('-')[0]} (newer)"], drows, "data comparison")
+        + "<p class=\"note\">The newer stack did not change the results beyond about the run-to-run spread. "
+        "These container runs sit below our sealed figures above (a different kernel, model loading through mmap, one run each), so they compare the two driver sets and are not new headline numbers. "
+        "Raw files: <a href=\"data/driver-check/\">data/driver-check</a>.</p>")
     srcs = "".join(f"<li>{ext_src(s['id'])}: {esc(s['machine'])}; {esc(s['conditions'])}.</li>" for s in DATA[EXT]["llm_sources"])
     return f"""
 <section id="competitive" class="band alt">
@@ -875,6 +892,7 @@ def competitive():
     <p class="note"><b>External benchmarks, not run by us.</b> Rows marked <span class="tag">external</span> are copied as published from the linked sources (retrieved {esc(DATA[EXT]['retrieved'])}) and are in <a href="data/external.json">external.json</a>. Only rows with the same model, quantisation and llama-bench tests as ours (pp512, tg128) are tabled; drivers, llama.cpp builds and flags differ between sources.
       Ours: llama-bench pp512/tg128, all layers on the GPU, flash attention on, f16 KV cache, model resident in memory.</p>
     {''.join(blocks)}
+    {driver_html}
     <h3>Sources and conditions</h3>
     <ul class="method">{srcs}</ul>
   </div>

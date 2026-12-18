@@ -1,0 +1,11 @@
+{
+  "arm": "A",
+  "os": "Fedora Linux 43 (Container Image)",
+  "mesa": "mesa-vulkan-drivers-25.3.6-3.fc43.x86_64",
+  "glslc": "/sbin/glslc shaderc v2026.1 2026-01-23spirv-tools v2026.1 2026-02-03glslang 301b4ede53d59b68bf55f95bb26412d9233c8187",
+  "loader": "vulkan-loader-1.4.341.0-1.fc43.x86_64,llvm-libs-21.1.8-6.fc43.x86_64",
+  "llama": "7cf1c54a96d4e950ffa614b94babf762803a8de7",
+  "radv": "vulkaninfo-absent",
+  "kernel_at_container_build": "7.0.2-6-pve",
+  "kernel_during_runs": "7.3.8-1-pve"
+}
