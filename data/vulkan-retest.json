@@ -1,0 +1,1200 @@
+{
+  "inference_retake": {
+    "date": "2026-12-20",
+    "frozen_utc": "2026-12-20T17:27:00Z",
+    "os": "Fedora Linux 44 (Container Image)",
+    "kernel": "7.3.8-1-pve",
+    "proxmox": "9.3.1",
+    "pve_firmware": "3.18-10",
+    "vbios": "113-STRXLGEN-001",
+    "radv": "driverInfo = Mesa 26.3.2 (git-959338a325)",
+    "release": [
+      "b13548",
+      "18e1bd7e513971330432b4d0f5b217cf5237dbc1"
+    ],
+    "binary_sha256": [
+      "bbffb75356b46c5a1b83444ea9acb83e1fa8d54dfec2cdc1330b86733cac6466  build/bin/llama-bench",
+      "430b888a110daf93c2b1106f83ca821bbe067a4fe64a24d9736f63d3814942be  build/bin/llama-server",
+      "2290784da2668ec9f52e8df8ee8f6e26dc98f6b959b7865ec2563c79a96ae3aa  build/bin/libggml-vulkan.so"
+    ],
+    "icd": "/usr/local/share/vulkan/icd.d/radeon_icd.x86_64.json",
+    "model_sha256": {
+      "20b": [
+        "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+      ],
+      "120b": [
+        "582bd40f6886200101f4c4ed9f25f3fe80cc14c86e9e2b37746cd8904a0c622d"
+      ],
+      "mg15": [
+        "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91"
+      ],
+      "q122": [
+        "467c9bd92ea518539cf75bf5a5fbfbd35e9a0b40d766ccaa67bf120e12041df3",
+        "90db14846413aebdac365b57206441437cac5f7e5037d94b325f0167f902e6e7",
+        "e3c24b8ebec070bb4f69ea0aca25a16531da7440cd515529953e046882901f97"
+      ]
+    },
+    "args": "-ngl 999 -fa on -b 2048 -ub 512 -t 8 -ctk f16 -ctv f16 -lzm off -o json -r 2 -p 512 -n 128 -d 0,4096,16384,32768",
+    "results": [
+      {
+        "model": "20b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 0,
+        "metric": "pp512",
+        "tps": 1683.8752635,
+        "passes": [
+          {
+            "tps": 1782.540594,
+            "samples_tps": [
+              1703.17,
+              1861.91
+            ]
+          },
+          {
+            "tps": 1585.209933,
+            "samples_tps": [
+              1584.69,
+              1585.73
+            ]
+          }
+        ]
+      },
+      {
+        "model": "20b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 0,
+        "metric": "tg128",
+        "tps": 76.320679,
+        "passes": [
+          {
+            "tps": 78.128835,
+            "samples_tps": [
+              78.1251,
+              78.1326
+            ]
+          },
+          {
+            "tps": 74.512523,
+            "samples_tps": [
+              74.1287,
+              74.8964
+            ]
+          }
+        ]
+      },
+      {
+        "model": "20b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 4096,
+        "metric": "pp512",
+        "tps": 1562.0520005,
+        "passes": [
+          {
+            "tps": 1657.07183,
+            "samples_tps": [
+              1659.87,
+              1654.28
+            ]
+          },
+          {
+            "tps": 1467.032171,
+            "samples_tps": [
+              1505.32,
+              1428.74
+            ]
+          }
+        ]
+      },
+      {
+        "model": "20b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 4096,
+        "metric": "tg128",
+        "tps": 72.407381,
+        "passes": [
+          {
+            "tps": 75.907319,
+            "samples_tps": [
+              75.8212,
+              75.9934
+            ]
+          },
+          {
+            "tps": 68.907443,
+            "samples_tps": [
+              68.5313,
+              69.2836
+            ]
+          }
+        ]
+      },
+      {
+        "model": "20b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 16384,
+        "metric": "pp512",
+        "tps": 1207.8754605,
+        "passes": [
+          {
+            "tps": 1235.416722,
+            "samples_tps": [
+              1241.96,
+              1228.87
+            ]
+          },
+          {
+            "tps": 1180.334199,
+            "samples_tps": [
+              1197.67,
+              1163
+            ]
+          }
+        ]
+      },
+      {
+        "model": "20b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 16384,
+        "metric": "tg128",
+        "tps": 65.9764935,
+        "passes": [
+          {
+            "tps": 66.570393,
+            "samples_tps": [
+              66.3809,
+              66.7599
+            ]
+          },
+          {
+            "tps": 65.382594,
+            "samples_tps": [
+              65.6016,
+              65.1636
+            ]
+          }
+        ]
+      },
+      {
+        "model": "20b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 32768,
+        "metric": "pp512",
+        "tps": 975.96209,
+        "passes": [
+          {
+            "tps": 957.658463,
+            "samples_tps": [
+              987.79,
+              927.527
+            ]
+          },
+          {
+            "tps": 994.265717,
+            "samples_tps": [
+              966.161,
+              1022.37
+            ]
+          }
+        ]
+      },
+      {
+        "model": "20b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 32768,
+        "metric": "tg128",
+        "tps": 58.397434000000004,
+        "passes": [
+          {
+            "tps": 58.381151,
+            "samples_tps": [
+              58.5171,
+              58.2452
+            ]
+          },
+          {
+            "tps": 58.413717,
+            "samples_tps": [
+              58.8515,
+              57.976
+            ]
+          }
+        ]
+      },
+      {
+        "model": "120b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 0,
+        "metric": "pp512",
+        "tps": 781.5808509999999,
+        "passes": [
+          {
+            "tps": 781.712977,
+            "samples_tps": [
+              788.048,
+              775.378
+            ]
+          },
+          {
+            "tps": 781.448725,
+            "samples_tps": [
+              779.847,
+              783.051
+            ]
+          }
+        ]
+      },
+      {
+        "model": "120b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 0,
+        "metric": "tg128",
+        "tps": 51.9640865,
+        "passes": [
+          {
+            "tps": 51.818055,
+            "samples_tps": [
+              51.5066,
+              52.1295
+            ]
+          },
+          {
+            "tps": 52.110118,
+            "samples_tps": [
+              52.5219,
+              51.6983
+            ]
+          }
+        ]
+      },
+      {
+        "model": "120b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 4096,
+        "metric": "pp512",
+        "tps": 732.8446825000001,
+        "passes": [
+          {
+            "tps": 734.464276,
+            "samples_tps": [
+              742.789,
+              726.139
+            ]
+          },
+          {
+            "tps": 731.225089,
+            "samples_tps": [
+              744.368,
+              718.082
+            ]
+          }
+        ]
+      },
+      {
+        "model": "120b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 4096,
+        "metric": "tg128",
+        "tps": 50.038028,
+        "passes": [
+          {
+            "tps": 50.852476,
+            "samples_tps": [
+              50.714,
+              50.991
+            ]
+          },
+          {
+            "tps": 49.22358,
+            "samples_tps": [
+              49.6955,
+              48.7517
+            ]
+          }
+        ]
+      },
+      {
+        "model": "120b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 16384,
+        "metric": "pp512",
+        "tps": 625.651571,
+        "passes": [
+          {
+            "tps": 607.628191,
+            "samples_tps": [
+              617.064,
+              598.192
+            ]
+          },
+          {
+            "tps": 643.674951,
+            "samples_tps": [
+              639.655,
+              647.695
+            ]
+          }
+        ]
+      },
+      {
+        "model": "120b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 16384,
+        "metric": "tg128",
+        "tps": 46.935816,
+        "passes": [
+          {
+            "tps": 46.014828,
+            "samples_tps": [
+              45.5628,
+              46.4668
+            ]
+          },
+          {
+            "tps": 47.856804,
+            "samples_tps": [
+              48.0997,
+              47.6139
+            ]
+          }
+        ]
+      },
+      {
+        "model": "120b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 32768,
+        "metric": "pp512",
+        "tps": 501.08047550000003,
+        "passes": [
+          {
+            "tps": 530.20973,
+            "samples_tps": [
+              524.239,
+              536.18
+            ]
+          },
+          {
+            "tps": 471.951221,
+            "samples_tps": [
+              483.969,
+              459.933
+            ]
+          }
+        ]
+      },
+      {
+        "model": "120b",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 32768,
+        "metric": "tg128",
+        "tps": 40.8400575,
+        "passes": [
+          {
+            "tps": 41.252263,
+            "samples_tps": [
+              40.5173,
+              41.9872
+            ]
+          },
+          {
+            "tps": 40.427852,
+            "samples_tps": [
+              40.8227,
+              40.033
+            ]
+          }
+        ]
+      },
+      {
+        "model": "q122",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 0,
+        "metric": "pp512",
+        "tps": 400.9247765,
+        "passes": [
+          {
+            "tps": 396.841864,
+            "samples_tps": [
+              394.199,
+              399.484
+            ]
+          },
+          {
+            "tps": 405.007689,
+            "samples_tps": [
+              396.181,
+              413.835
+            ]
+          }
+        ]
+      },
+      {
+        "model": "q122",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 0,
+        "metric": "tg128",
+        "tps": 23.5821575,
+        "passes": [
+          {
+            "tps": 23.062728,
+            "samples_tps": [
+              23.4758,
+              22.6496
+            ]
+          },
+          {
+            "tps": 24.101587,
+            "samples_tps": [
+              24.3484,
+              23.8548
+            ]
+          }
+        ]
+      },
+      {
+        "model": "q122",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 4096,
+        "metric": "pp512",
+        "tps": 383.529987,
+        "passes": [
+          {
+            "tps": 381.677874,
+            "samples_tps": [
+              378.149,
+              385.207
+            ]
+          },
+          {
+            "tps": 385.3821,
+            "samples_tps": [
+              384.883,
+              385.881
+            ]
+          }
+        ]
+      },
+      {
+        "model": "q122",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 4096,
+        "metric": "tg128",
+        "tps": 23.989051500000002,
+        "passes": [
+          {
+            "tps": 23.967648,
+            "samples_tps": [
+              24.163,
+              23.7723
+            ]
+          },
+          {
+            "tps": 24.010455,
+            "samples_tps": [
+              23.9596,
+              24.0613
+            ]
+          }
+        ]
+      },
+      {
+        "model": "q122",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 16384,
+        "metric": "pp512",
+        "tps": 324.6471835,
+        "passes": [
+          {
+            "tps": 313.700126,
+            "samples_tps": [
+              312.609,
+              314.791
+            ]
+          },
+          {
+            "tps": 335.594241,
+            "samples_tps": [
+              335.615,
+              335.574
+            ]
+          }
+        ]
+      },
+      {
+        "model": "q122",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 16384,
+        "metric": "tg128",
+        "tps": 22.818424999999998,
+        "passes": [
+          {
+            "tps": 22.30592,
+            "samples_tps": [
+              22.4786,
+              22.1333
+            ]
+          },
+          {
+            "tps": 23.33093,
+            "samples_tps": [
+              23.3342,
+              23.3276
+            ]
+          }
+        ]
+      },
+      {
+        "model": "q122",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 32768,
+        "metric": "pp512",
+        "tps": 283.0858575,
+        "passes": [
+          {
+            "tps": 276.922073,
+            "samples_tps": [
+              274.219,
+              279.625
+            ]
+          },
+          {
+            "tps": 289.249642,
+            "samples_tps": [
+              300.286,
+              278.213
+            ]
+          }
+        ]
+      },
+      {
+        "model": "q122",
+        "medium": "NVMe",
+        "load": "none",
+        "depth": 32768,
+        "metric": "tg128",
+        "tps": 21.751299500000002,
+        "passes": [
+          {
+            "tps": 21.608071,
+            "samples_tps": [
+              21.7134,
+              21.5027
+            ]
+          },
+          {
+            "tps": 21.894528,
+            "samples_tps": [
+              22.1737,
+              21.6154
+            ]
+          }
+        ]
+      }
+    ],
+    "matched_models": {
+      "qwen_sha256": "3f227079003add2511437e5b1e94812e363385225bf6a9b47b0054a72bc8b01e",
+      "results": [
+        {
+          "model": "q27",
+          "depth": 0,
+          "metric": "pp512",
+          "tps": 323.1472165,
+          "passes": [
+            {
+              "tps": 320.368941,
+              "samples_tps": [
+                323.311,
+                317.427
+              ]
+            },
+            {
+              "tps": 325.925492,
+              "samples_tps": [
+                326.157,
+                325.694
+              ]
+            }
+          ]
+        },
+        {
+          "model": "q27",
+          "depth": 0,
+          "metric": "tg128",
+          "tps": 12.747732,
+          "passes": [
+            {
+              "tps": 12.735296,
+              "samples_tps": [
+                12.6048,
+                12.8658
+              ]
+            },
+            {
+              "tps": 12.760168,
+              "samples_tps": [
+                12.7291,
+                12.7912
+              ]
+            }
+          ]
+        },
+        {
+          "model": "q27",
+          "depth": 4096,
+          "metric": "pp512",
+          "tps": 297.173679,
+          "passes": [
+            {
+              "tps": 290.756272,
+              "samples_tps": [
+                287.962,
+                293.551
+              ]
+            },
+            {
+              "tps": 303.591086,
+              "samples_tps": [
+                295.562,
+                311.62
+              ]
+            }
+          ]
+        },
+        {
+          "model": "q27",
+          "depth": 4096,
+          "metric": "tg128",
+          "tps": 12.357875,
+          "passes": [
+            {
+              "tps": 12.232594,
+              "samples_tps": [
+                12.1132,
+                12.352
+              ]
+            },
+            {
+              "tps": 12.483156,
+              "samples_tps": [
+                12.4056,
+                12.5607
+              ]
+            }
+          ]
+        },
+        {
+          "model": "q27",
+          "depth": 16384,
+          "metric": "pp512",
+          "tps": 278.6761775,
+          "passes": [
+            {
+              "tps": 277.139002,
+              "samples_tps": [
+                283.798,
+                270.48
+              ]
+            },
+            {
+              "tps": 280.213353,
+              "samples_tps": [
+                272.943,
+                287.483
+              ]
+            }
+          ]
+        },
+        {
+          "model": "q27",
+          "depth": 16384,
+          "metric": "tg128",
+          "tps": 11.9641145,
+          "passes": [
+            {
+              "tps": 11.898097,
+              "samples_tps": [
+                11.795,
+                12.0012
+              ]
+            },
+            {
+              "tps": 12.030132,
+              "samples_tps": [
+                12.0721,
+                11.9881
+              ]
+            }
+          ]
+        },
+        {
+          "model": "q27",
+          "depth": 32768,
+          "metric": "pp512",
+          "tps": 237.777041,
+          "passes": [
+            {
+              "tps": 236.510337,
+              "samples_tps": [
+                233.699,
+                239.321
+              ]
+            },
+            {
+              "tps": 239.043745,
+              "samples_tps": [
+                235.707,
+                242.381
+              ]
+            }
+          ]
+        },
+        {
+          "model": "q27",
+          "depth": 32768,
+          "metric": "tg128",
+          "tps": 11.1237325,
+          "passes": [
+            {
+              "tps": 11.230232,
+              "samples_tps": [
+                11.111,
+                11.3495
+              ]
+            },
+            {
+              "tps": 11.017233,
+              "samples_tps": [
+                11.0873,
+                10.9471
+              ]
+            }
+          ]
+        },
+        {
+          "model": "mg15",
+          "depth": 0,
+          "metric": "pp512",
+          "tps": 322.060963,
+          "passes": [
+            {
+              "tps": 309.403211,
+              "samples_tps": [
+                302.114,
+                316.692
+              ]
+            },
+            {
+              "tps": 334.718715,
+              "samples_tps": [
+                333.816,
+                335.622
+              ]
+            }
+          ]
+        },
+        {
+          "model": "mg15",
+          "depth": 0,
+          "metric": "tg128",
+          "tps": 14.253601499999998,
+          "passes": [
+            {
+              "tps": 14.33584,
+              "samples_tps": [
+                14.4202,
+                14.2515
+              ]
+            },
+            {
+              "tps": 14.171363,
+              "samples_tps": [
+                14.4992,
+                13.8436
+              ]
+            }
+          ]
+        },
+        {
+          "model": "mg15",
+          "depth": 4096,
+          "metric": "pp512",
+          "tps": 297.6210865,
+          "passes": [
+            {
+              "tps": 295.835914,
+              "samples_tps": [
+                293.042,
+                298.63
+              ]
+            },
+            {
+              "tps": 299.406259,
+              "samples_tps": [
+                297.619,
+                301.193
+              ]
+            }
+          ]
+        },
+        {
+          "model": "mg15",
+          "depth": 4096,
+          "metric": "tg128",
+          "tps": 13.999081499999999,
+          "passes": [
+            {
+              "tps": 13.83577,
+              "samples_tps": [
+                13.8459,
+                13.8256
+              ]
+            },
+            {
+              "tps": 14.162393,
+              "samples_tps": [
+                14.2332,
+                14.0916
+              ]
+            }
+          ]
+        },
+        {
+          "model": "mg15",
+          "depth": 16384,
+          "metric": "pp512",
+          "tps": 290.62672399999997,
+          "passes": [
+            {
+              "tps": 290.360166,
+              "samples_tps": [
+                292.237,
+                288.483
+              ]
+            },
+            {
+              "tps": 290.893282,
+              "samples_tps": [
+                287.152,
+                294.634
+              ]
+            }
+          ]
+        },
+        {
+          "model": "mg15",
+          "depth": 16384,
+          "metric": "tg128",
+          "tps": 14.138915,
+          "passes": [
+            {
+              "tps": 14.139319,
+              "samples_tps": [
+                14.1663,
+                14.1123
+              ]
+            },
+            {
+              "tps": 14.138511,
+              "samples_tps": [
+                14.2335,
+                14.0435
+              ]
+            }
+          ]
+        },
+        {
+          "model": "mg15",
+          "depth": 32768,
+          "metric": "pp512",
+          "tps": 258.4296365,
+          "passes": [
+            {
+              "tps": 251.778371,
+              "samples_tps": [
+                254.278,
+                249.279
+              ]
+            },
+            {
+              "tps": 265.080902,
+              "samples_tps": [
+                265.807,
+                264.355
+              ]
+            }
+          ]
+        },
+        {
+          "model": "mg15",
+          "depth": 32768,
+          "metric": "tg128",
+          "tps": 13.6484185,
+          "passes": [
+            {
+              "tps": 13.704146,
+              "samples_tps": [
+                13.5103,
+                13.898
+              ]
+            },
+            {
+              "tps": 13.592691,
+              "samples_tps": [
+                13.5091,
+                13.6763
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "dflash": {
+    "results": [
+      {
+        "window": "dflash-sweep",
+        "draft_max": 5,
+        "temperature": 0.0,
+        "tps": 33.58894168067518,
+        "acceptance_pct": 45.06862883826235,
+        "greedy_prompts_differing_from_baseline": [
+          "code",
+          "explain",
+          "json",
+          "prose",
+          "refactor",
+          "summarize"
+        ],
+        "greedy_passes_match": true,
+        "samples": [
+          {
+            "prompt": "code",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 22801.173,
+            "draft_tokens": 1168,
+            "accepted_tokens": 533
+          },
+          {
+            "prompt": "explain",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 29950.978,
+            "draft_tokens": 1566,
+            "accepted_tokens": 453
+          },
+          {
+            "prompt": "summarize",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 15034.089,
+            "draft_tokens": 796,
+            "accepted_tokens": 607
+          },
+          {
+            "prompt": "json",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 16395.355,
+            "draft_tokens": 860,
+            "accepted_tokens": 594
+          },
+          {
+            "prompt": "prose",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 27651.311,
+            "draft_tokens": 1459,
+            "accepted_tokens": 475
+          },
+          {
+            "prompt": "refactor",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 22928.842,
+            "draft_tokens": 1218,
+            "accepted_tokens": 523
+          },
+          {
+            "prompt": "code",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 23083.873,
+            "draft_tokens": 1168,
+            "accepted_tokens": 533
+          },
+          {
+            "prompt": "explain",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 30930.133,
+            "draft_tokens": 1566,
+            "accepted_tokens": 453
+          },
+          {
+            "prompt": "summarize",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 15554.486,
+            "draft_tokens": 796,
+            "accepted_tokens": 607
+          },
+          {
+            "prompt": "json",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 17354.155,
+            "draft_tokens": 860,
+            "accepted_tokens": 594
+          },
+          {
+            "prompt": "prose",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 28855.352,
+            "draft_tokens": 1459,
+            "accepted_tokens": 475
+          },
+          {
+            "prompt": "refactor",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 23836.269,
+            "draft_tokens": 1218,
+            "accepted_tokens": 523
+          }
+        ]
+      },
+      {
+        "window": "dflash-sweep",
+        "draft_max": 5,
+        "temperature": 0.7,
+        "tps": 31.828221101451646,
+        "acceptance_pct": 40.96577341469886,
+        "greedy_prompts_differing_from_baseline": null,
+        "greedy_passes_match": null,
+        "samples": [
+          {
+            "prompt": "code",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 22080.859,
+            "draft_tokens": 1155,
+            "accepted_tokens": 535
+          },
+          {
+            "prompt": "explain",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 32640.053,
+            "draft_tokens": 1735,
+            "accepted_tokens": 417
+          },
+          {
+            "prompt": "summarize",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 14558.817,
+            "draft_tokens": 771,
+            "accepted_tokens": 612
+          },
+          {
+            "prompt": "json",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 17606.25,
+            "draft_tokens": 906,
+            "accepted_tokens": 585
+          },
+          {
+            "prompt": "prose",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 28522.699,
+            "draft_tokens": 1489,
+            "accepted_tokens": 469
+          },
+          {
+            "prompt": "refactor",
+            "pass": 1,
+            "tokens": 768,
+            "generation_ms": 29080.378,
+            "draft_tokens": 1482,
+            "accepted_tokens": 470
+          },
+          {
+            "prompt": "code",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 22120.987,
+            "draft_tokens": 1155,
+            "accepted_tokens": 535
+          },
+          {
+            "prompt": "explain",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 33060.375,
+            "draft_tokens": 1735,
+            "accepted_tokens": 417
+          },
+          {
+            "prompt": "summarize",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 15180.745,
+            "draft_tokens": 771,
+            "accepted_tokens": 612
+          },
+          {
+            "prompt": "json",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 17942.396,
+            "draft_tokens": 906,
+            "accepted_tokens": 585
+          },
+          {
+            "prompt": "prose",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 28714.417,
+            "draft_tokens": 1489,
+            "accepted_tokens": 469
+          },
+          {
+            "prompt": "refactor",
+            "pass": 2,
+            "tokens": 768,
+            "generation_ms": 28046.378,
+            "draft_tokens": 1482,
+            "accepted_tokens": 470
+          }
+        ]
+      }
+    ],
+    "draft_sha256": "f60ab6dee1087d830cea161e8b9aa0190fe4e1dd857a78caa892aa2664f461d2"
+  }
+}

@@ -1,6 +1,56 @@
 {
- "about": "Software versions of record. image: campaign/environment-baseline.json. host and clients: the kernel recorded in the hard-drive and network run files under results/.",
- "image": "Fedora 43 live image, Linux 7.2.4-100.fc43, OpenZFS 2.4.4, fio 3.40, ROCm 10.0.0, Mesa 25.3.6 (RADV), glslc 2026.1, llama.cpp 7cf1c54",
- "host": "The N5 MAX under Proxmox VE, Linux 7.0.2-6-pve",
- "clients": "Linux 7.0.0-43-generic and 5.15.0-203-generic"
+  "about": "Software versions of record. image: campaign/environment-baseline.json. host and clients: the kernel recorded in the hard-drive and network run files under results/.",
+  "image": "Fedora 43 live image, Linux 7.2.4-100.fc43, OpenZFS 2.4.4, fio 3.40",
+  "host": "The N5 MAX under Proxmox VE, Linux 7.0.2-6-pve",
+  "clients": "Linux 7.0.0-43-generic and 5.15.0-203-generic",
+  "ai_software": [
+    {
+      "tool": "llama.cpp",
+      "version": "7cf1c54a96d4e950ffa614b94babf762803a8de7",
+      "date": "2026-09-14",
+      "event": "Commit",
+      "tests": "September AI storage and oversized-model campaign",
+      "source": "https://github.com/ggml-org/llama.cpp/commit/7cf1c54a96d4e950ffa614b94babf762803a8de7"
+    },
+    {
+      "tool": "llama.cpp",
+      "version": "b13548 (18e1bd7e513971330432b4d0f5b217cf5237dbc1)",
+      "date": "2026-12-20",
+      "event": "Published prerelease",
+      "tests": "December 20 inference retake, matched model runs and DFlash server test",
+      "source": "https://github.com/ggml-org/llama.cpp/releases/tag/b13548"
+    },
+    {
+      "tool": "shaderc / glslc",
+      "version": "v2026.5 tag (binary reports v2026.5-rc1, a990be0)",
+      "date": "2026-12-03",
+      "event": "Upstream tag",
+      "tests": "December 20 inference retake, matched model runs and DFlash server test",
+      "source": "https://github.com/google/shaderc/releases/tag/v2026.5"
+    },
+    {
+      "tool": "ROCm / HIP",
+      "version": "TheRock 10.0.0 (gfx1151)",
+      "date": "2026-08-26",
+      "tests": "September AI storage and oversized-model campaign",
+      "event": "Upstream release",
+      "source": "https://rocm.docs.amd.com/en/latest/release/versions.html"
+    },
+    {
+      "tool": "Mesa/RADV",
+      "version": "mesa-26.3.2 (source build, 959338a325b2ef29977b68cd67fd34df39a97093)",
+      "date": "2026-12-09",
+      "event": "Upstream release",
+      "tests": "December 20 inference retake, matched model runs and DFlash server test",
+      "source": "https://docs.mesa3d.org/relnotes/26.3.2.html"
+    },
+    {
+      "tool": "Vulkan Headers and Loader",
+      "version": "vulkan-sdk-1.4.370.0",
+      "date": "2026-12-04",
+      "event": "Upstream tag",
+      "tests": "December 20 inference retake, matched model runs and DFlash server test",
+      "source": "https://github.com/KhronosGroup/Vulkan-Loader/releases/tag/vulkan-sdk-1.4.370.0"
+    }
+  ]
 }

@@ -220,8 +220,9 @@ def brand_line():
 
 def footer():
     e, pg = DATA["meta"]["experiments"], DATA["page"]
+    last = DATA["vulkan_retest"]["inference_retake"]["date"]
     return (f'{FOOT_START}<footer>Generated {esc(pg["generated_utc"])} at Bitcoin block {f("page.block_height", "id")}. '
-            f'Experiments run {esc(e["first"])} to {esc(e["last"])}, from the sealed metrics ledger. Drive labels SN1–SN5 only.'
+            f'Experiments run {esc(e["first"])} to {esc(last)}. Drive labels SN1–SN5 only.'
             f'<br>© 2026 Reckless Systems</footer>{FOOT_END}')
 
 
