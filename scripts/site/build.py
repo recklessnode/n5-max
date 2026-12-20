@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build index.html for the N5 MAX results site from data/sealed-metrics.json.
+"""Build index.html for the N5 MAX results site from the benchmark data files.
 
-Every measured number on the page is a lookup (``m`` / ``st`` / ``dv``) into the sealed metrics file and is
+Every measured number on the page is a lookup (``m`` / ``st`` / ``dv``) into the benchmark data and is
 emitted as <span class="m" data-src=...> so tests can re-resolve it. Charts and the layout explorer are fed
 from the same lookups (embedded JSON); the browser never computes or accepts a value of its own.
 
 Usage: python3 scripts/site/build.py [--check]
-  --check  rebuild in memory and fail if index.html differs (CI / tests).
+  --check  rebuild in memory and fail if the generated HTML differs (CI / tests).
 """
 import html
 import json
@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import data as D  # noqa: E402
 
 OUT = os.path.join(D.ROOT, "index.html")
+REPORT = os.path.join(D.ROOT, "report", "index.html")
 DATA = D.load()
 
 
@@ -183,10 +184,10 @@ def table(head, rows, cls="data"):
 # Chart series name theme.css tokens (resolved per light/dark theme in js/results-charts.js), never hex.
 # Layout colours (--raid10, --raidz1, ...) are reserved for layouts; metrics, backends and models use these.
 C1, C2, C3 = "--chart-1", "--chart-2", "--chart-3"  # copper = the emphasised series, then neutrals
-HIP_C, VK_C = "--ai-hip", "--ai-vulkan"
+VK_C = "--ai-vulkan"
 NV, NV_S, HD, HD_S = "--tier-nvme", "--tier-nvme-soft", "--tier-hdd", "--tier-hdd-soft"  # NVMe vs hard-drive tiers
 MODEL_C = {"gpt-oss-20b-mxfp4": "--model-1", "gpt-oss-120b-mxfp4": "--model-2",
-           "gemma-4-26b-a4b-q4km": "--model-3", "qwen3.5-122b-a10b-q4km": "--model-4"}  # same as the report
+           "muse-glimmer-1.5-30b": "--model-3", "qwen3.5-122b-a10b-q4km": "--model-4"}  # same as the report
 
 
 # ---------------------------------------------------------------- sections
@@ -201,10 +202,14 @@ def spec(sid, kind, unit=""):
     return f'{m(path + ".value", kind, unit)}<a class="src" href="{esc(rec["url"])}" title="{esc(rec["source"])}">↗</a>'
 
 
+def inference_path(model, metric, depth=0):
+    if model in ("mg15", "q27"):
+        return f"vulkan_retest.inference_retake.matched_models.results.[model={model}&depth={depth}&metric={metric}].tps"
+    return f"vulkan_retest.inference_retake.results.[model={model}&medium=NVMe&load=none&depth={depth}&metric={metric}].tps"
+
+
 def hero():
     meta = DATA["meta"]
-    best = AI("gpt-oss-20b-mxfp4", "Vulkan", "btrfs")
-    big = AI("gpt-oss-120b-mxfp4", "Vulkan", "btrfs")
     reads = "".join(
         f'<div><dt>{label}</dt><dd>{st(T(pool, test), "bw_gbps", "gbps", "GB/s")}</dd></div>'
         for label, pool, test in [("NVMe RAIDZ1, the default", RZ1, SEQR), ("NVMe RAID10, for VMs", R10, SEQR),
@@ -219,12 +224,12 @@ def hero():
     <p class="sub">A small box with a 16-core Ryzen AI Max+, 128&nbsp;GB of unified memory, five NVMe slots, five 3.5″ bays and two 10GbE ports.
       We ran it for three months: every pool layout on the NVMe and the hard drives, hour-long soaks, drive failures and rebuilds,
       local LLMs from 0.6B to a trillion parameters, and 10GbE file transfers. This page says what it is good for and how to set it up.</p>
-    <p class="status"><span class="tag">Experiments run {esc(meta["experiments"]["first"])} to {esc(meta["experiments"]["last"])}</span></p>
+    <p class="status"><span class="tag">Experiments run {esc(meta["experiments"]["first"])} to {esc(DATA["vulkan_retest"]["inference_retake"]["date"])}</span></p>
     </div>
     <div class="readout">
       <p>gpt-oss-20b · Vulkan decode</p>
-      <strong>{m(best + '.tg128_card', 'toks', 'tok/s')}</strong>
-      <p class="also">gpt-oss-120b: {m(big + '.tg128_card', 'toks', 'tok/s')}</p>
+      <strong>{m(inference_path('20b', 'tg128'), 'toks', 'tok/s')}</strong>
+      <p class="also">gpt-oss-120b: {m(inference_path('120b', 'tg128'), 'toks', 'tok/s')}</p>
       <p>Recommended pools · cold reads</p>
       <dl>{reads}</dl>
     </div>
@@ -255,13 +260,12 @@ def tldr():
          f"decode {m(AI('kimi-k2-thinking-smol-iq1kt', 'HIP', 'btrfs') + '.tg128_card', 'toks', 'tok/s')} to "
          f"{m(AI('deepseek-v31-ud-q2kxl', 'HIP', 'btrfs') + '.tg128_card', 'toks', 'tok/s')} on every pool tested · not usable interactively"],
     ]
-    oss = AI("gpt-oss-120b-mxfp4", "Vulkan", "btrfs")
     return f"""
 <section id="verdict" class="band">
   <div class="wrap">
     <h2>The short version</h2>
     <ul class="take tldr">
-      <li><b>It is a local-AI box first.</b> Mixture-of-experts models that fit in memory run at interactive speed: gpt-oss-120b decodes at {m(oss + '.tg128_card', 'toks', 'tok/s')} on Vulkan, and once a model is loaded the storage pool makes no difference.</li>
+      <li><b>It is a local-AI box first.</b> Mixture-of-experts models that fit in memory run at interactive speed: gpt-oss-120b decodes at {m(inference_path('120b', 'tg128'), 'toks', 'tok/s')} on Vulkan, and once a model is loaded the storage pool makes no difference.</li>
       <li><b>The NVMe slots are not equal.</b> Four run at PCIe Gen4&nbsp;×1 (one drive reads about {st(T(X1, SEQR), 'bw_gbps', 'gbps', 'GB/s')}) and one at ×4 ({st(T(X4, SEQR), 'bw_gbps', 'gbps', 'GB/s')}). Striping all five reaches {st(T(BR5, SEQR), 'bw_gbps', 'gbps', 'GB/s')}, so the layout matters more than the SSD.</li>
       <li><b>ZFS RAIDZ1 across the five NVMe is the default.</b> {m(RZ1 + '.usable_tib', 'tib', 'TiB')} usable, and it kept {m(DG('zfs-raidz1') + '.ratios.' + SEQR + '.degraded_pct_of_healthy', 'pct', '%')} of its read speed with a drive pulled. btrfs raid5 reads a little faster when healthy and collapses to {m(DG('btrfs-raid5') + '.ratios.' + SEQR + '.degraded_pct_of_healthy', 'pct', '%')} when a drive fails.</li>
       <li><b>The five hard drives are the capacity tier.</b> RAIDZ2 on them holds {m(HZ2 + '.usable_tib', 'tib', 'TiB')}. Their controller's Gen3&nbsp;×2 uplink ({m(TIER + '.uplink_spec_gbps', 'gbps', 'GB/s')}) is not the limit: the drives are, at {st(T(HST, SEQR1), 'bw_gbps', 'gbps', 'GB/s')} at best.</li>
@@ -317,6 +321,31 @@ def env(key):
     return esc(DATA["environment"][key])
 
 
+def ai_software(data_dir, table_class):
+    rows = []
+    for entry in DATA["environment"]["ai_software"]:
+        date = "Date unavailable"
+        if entry["date"]:
+            value = esc(entry["date"])
+            date = f'<time datetime="{value}">{value}</time> ({esc(entry["event"])})'
+            if entry.get("source"):
+                date = f'<a href="{esc(entry["source"])}">{date}</a>'
+        version = esc(entry["version"])
+        if len(version) > 36:
+            version = f'<span style="overflow-wrap:anywhere">{version}</span>'
+        rows.append([esc(entry["tool"]), version, date, esc(entry["tests"])])
+    return (
+        '<h3 id="ai-software">AI software releases by test</h3>\n'
+        '<p>Dates use UTC. Source snapshots and Fedora package builds are identified separately from upstream releases. '
+        'The date of the test is separate from the date of its software.</p>\n'
+        '<p>The September AI campaign used the Fedora 43 live image and Linux 7.2.4-100.fc43. Its image lists '
+        'linux-firmware and amd-gpu-firmware 20260910-1.fc43. The December inference and DFlash tests used Fedora 44 '
+        'with Proxmox host kernel 7.3.8-1-pve.</p>\n'
+        + table(["Tool", "Version used", "Release or source date", "Tests"], rows, table_class)
+        + f'\n<p><a href="{data_dir}/environment.json">Machine-readable software record</a></p>'
+    )
+
+
 def methodology():
     soak = "soak[layout=raidz1&test_id=SOAK-02_mixed_70r30w_16k_j4]"
     return f"""
@@ -332,12 +361,13 @@ def methodology():
       <li><b>Drive failure and rebuild.</b> ZFS RAIDZ1 and RAIDZ2 and btrfs raid10, raid5 and raid6 were each filled to 50&nbsp;% with incompressible data, a member was failed, reads were measured degraded, the pool was rebuilt onto a replacement, and writes were measured again. No-failure controls ran the same sequence without the failure.</li>
       <li><b>Hard drives.</b> The same suite on the five SATA drives in stripe, RAIDZ1 and RAIDZ2, plus per-drive zone reads, all five drives at once, a scrub, a resilver and degraded reads on a pool holding {m('hdd_extra.allocated_tb', 'plain', 'TB')}, and a sync-write control with the drive write cache off.</li>
       <li><b>Network.</b> iperf3 in each direction with one and four streams, bidirectional and longer runs, against a LAN client and a storage-VLAN client; then real large-file copies over NFS, rsync and scp with sha256 checked at the receiver; then a tuning pass on the clients and switch.</li>
-      <li><b>Local AI.</b> llama.cpp llama-bench on HIP (ROCm) and Vulkan (RADV): prompt processing (pp512), decode (tg128) at context depths up to 55k tokens with an f16 KV cache, and cold model load time from each pool.</li>
+      <li><b>Local AI.</b> The December results use llama.cpp with Vulkan for pp512 and tg128 at cached depths through 32k. Glimmer DFlash uses a separate llama-server test. The September HIP campaign supplies the storage-loading and oversized-model results.</li>
       <li><b>Test environment, NVMe pools and local AI.</b> {env("image")}.</li>
       <li><b>Test environment, hard drives and network.</b> {env("host")}. Network link partners: {env("clients")}.</li>
       <li><b>What we exclude.</b> Runs with a drive whose PCIe link trained below Gen4 are excluded. A dash means repeat runs disagreed, so no figure is published. Hard-drive sync writes taken with the write cache on carry an <b>unverified</b> tag.</li>
-      <li><b>Every number on this page is a lookup</b> into <a href="data/sealed-metrics.json">sealed-metrics.json</a> (our measurements) or <a href="data/external.json">external.json</a> (rated specs and other publications' figures, each with its source). Hover a figure to see its key.</li>
+      <li><b>Every number on this page is a lookup</b> into <a href="data/sealed-metrics.json">sealed-metrics.json</a> (campaign measurements), the <a href="data/vulkan-retest.json">AI retest data</a>, or <a href="data/external.json">external.json</a> (rated specs and other publications' figures, each with its source). Hover a figure to see its key.</li>
     </ul>
+    {ai_software("data", "data")}
   </div>
 </section>"""
 
@@ -501,33 +531,21 @@ def tiers():
 
 
 def story_ai():
-    resident = [
-        ("gpt-oss-20b-mxfp4", True), ("gemma-4-26b-a4b-q4km", True), ("gpt-oss-120b-mxfp4", True),
-        ("qwen3.5-122b-a10b-q4km", True), ("qwen3.8-27b-ud-q4kxl", False), ("llama2-7b-q4-0", False),
-        ("deepseek-v4-flash-0731-iq2xxs-antirez", False),
-    ]
-    rows = []
-    for model, has_vk in resident:
-        for be in (["HIP", "Vulkan"] if has_vk else ["HIP"]):
-            p = AI(model, be, "btrfs")
-            mt = D.resolve(DATA, p)
-            tg55 = m(p + ".depth.tg128.d55000", "toks") if "depth.tg128.d55000" in mt else "—"
-            rows.append([MODEL_NAMES[model], be, m(p + ".load.model_load_s", "s", "s"),
-                         m(p + ".pp512_card", "toks"), m(p + ".tg128_card", "toks"), tg55])
-    decode_models = [m_ for m_, vk in resident if vk]
-    c1 = chart("c-ai-decode", "bar", "Decode speed (tg128, tok/s) by model and backend",
-               [MODEL_NAMES[x] for x in decode_models],
-               [series("HIP (ROCm)", [AI(x, "HIP", "btrfs") + ".tg128_card" for x in decode_models], HIP_C),
-                series("Vulkan (RADV)", [AI(x, "Vulkan", "btrfs") + ".tg128_card" for x in decode_models], VK_C)],
-               "tok/s", "llama-bench tg128 at depth 0, models resident in memory, loaded from cold btrfs raid5. Higher is better.",
+    models = [("20b", "GPT-OSS 20B", "gpt-oss-20b-mxfp4"),
+              ("120b", "GPT-OSS 120B", "gpt-oss-120b-mxfp4"),
+              ("mg15", "Muse Glimmer 1.5 30B", "muse-glimmer-1.5-30b"),
+              ("q122", "Qwen3.5-122B-A10B", "qwen3.5-122b-a10b-q4km")]
+    c1 = chart("c-ai-decode", "bar", "Decode speed at depth zero (tg128)",
+               [label for _, label, _ in models],
+               [series("Vulkan", [inference_path(key, "tg128") for key, _, _ in models], VK_C)],
+               "tok/s", "llama-bench with weights on NVMe and models loaded with -lm none.",
                horizontal=True)
-    depth_models = ["gpt-oss-20b-mxfp4", "gemma-4-26b-a4b-q4km", "gpt-oss-120b-mxfp4", "qwen3.5-122b-a10b-q4km"]
-    depths = [("d0", "0"), ("d8192", "8k"), ("d32768", "32k"), ("d55000", "55k")]
-    c2 = chart("c-ai-depth", "line", "Decode speed as the context fills (HIP, tok/s)",
-               [lbl for _, lbl in depths],
-               [series(MODEL_NAMES[x], [AI(x, "HIP", "btrfs") + f".depth.tg128.{d}" for d, _ in depths], MODEL_C[x])
-                for i, x in enumerate(depth_models)],
-               "tok/s", "tg128 measured at each context depth with f16 KV cache.")
+    depths = (0, 4096, 16384, 32768)
+    c2 = chart("c-ai-depth", "line", "Decode speed as context fills (tg128)",
+               ["0", "4k", "16k", "32k"],
+               [series(label, [inference_path(key, "tg128", depth) for depth in depths], MODEL_C[color])
+                for key, label, color in models],
+               "tok/s", "Vulkan with an f16 KV cache at each context depth.")
     g_b, g_z = AI("gemma-4-26b-a4b-q4km", "HIP", "btrfs"), AI("gemma-4-26b-a4b-q4km", "HIP", "zfs")
     s_b, s_z = AI("smoke-qwen3-0.6b-q8", "HIP", "btrfs"), AI("smoke-qwen3-0.6b-q8", "HIP", "zfs")
     pool_rows = [
@@ -536,13 +554,6 @@ def story_ai():
         [MODEL_NAMES["smoke-qwen3-0.6b-q8"], "btrfs raid5 · cold", m(s_b + ".load.model_load_s", "s", "s"), m(s_b + ".pp512_card", "toks"), m(s_b + ".tg128_card", "toks")],
         ["", "ZFS RAIDZ1 · ARC cold", m(s_z + ".load.model_load_s", "s", "s"), m(s_z + ".pp512_card", "toks"), m(s_z + ".tg128_card", "toks")],
     ]
-    vend = []
-    for model in ["gpt-oss-20b-mxfp4", "gemma-4-26b-a4b-q4km", "gpt-oss-120b-mxfp4", "qwen3.5-122b-a10b-q4km"]:
-        for be in ["HIP", "Vulkan"]:
-            p = AI(model, be, "btrfs")
-            vend.append([MODEL_NAMES[model], be, m(p + ".vendor.ours_tg128", "toks"), m(p + ".vendor.floor_tg128", "plain"),
-                         m(p + ".vendor.ratio_tg", "x", "×")])
-    oss, oss_vk = AI("gpt-oss-120b-mxfp4", "HIP", "btrfs"), AI("gpt-oss-120b-mxfp4", "Vulkan", "btrfs")
     return f"""
 <section id="ai-box" class="story">
   <div class="wrap">
@@ -551,7 +562,7 @@ def story_ai():
     <p class="who">You want to run local LLMs, embeddings and a RAG index on the same box that stores the documents.</p>
     <div class="rec">
       <p class="rec-h">Recommended</p>
-      <p class="rec-pick">ZFS RAIDZ1 across all five NVMe · models resident in memory · HIP for prefill and embeddings, Vulkan for chat</p>
+      <p class="rec-pick">ZFS RAIDZ1 across all five NVMe · models resident in memory · Vulkan for inference</p>
       <ul>
         <li>{m(RZ1 + '.usable_tib', 'tib', 'TiB')} usable and {st(T(RZ1, SEQR), 'bw_gbps', 'gbps', 'GB/s')} cold sequential reads for model files and documents.</li>
         <li>Keeps {m(DG('zfs-raidz1') + '.ratios.' + SEQR + '.degraded_pct_of_healthy', 'pct', '%')} of its read speed with a drive out, so the index stays usable during a failure.</li>
@@ -564,17 +575,11 @@ def story_ai():
     </div>
     <h3>What this means</h3>
     <ul class="take">
-      <li><b>MoE models are the sweet spot.</b> gpt-oss-120b decodes at {m(oss + '.tg128_card', 'toks', 'tok/s')} (HIP) and {m(oss_vk + '.tg128_card', 'toks', 'tok/s')} (Vulkan). The dense 27B model manages {m(AI('qwen3.8-27b-ud-q4kxl', 'HIP', 'btrfs') + '.tg128_card', 'toks', 'tok/s')}.</li>
-      <li><b>Pick the backend per job.</b> Vulkan decodes faster on all four models run on both backends. HIP prefills faster and loads much faster: gpt-oss-120b cold-loads in {m(oss + '.load.model_load_s', 's', 's')} on HIP against {m(oss_vk + '.load.model_load_s', 's', 's')} on Vulkan.</li>
-      <li><b>Long context costs decode speed.</b> At 55k tokens gpt-oss-120b keeps {dv('pct_of', [oss + '.depth.tg128.d55000', oss + '.depth.tg128.d0'], '%')} of its empty-context decode speed.</li>
+      <li><b>Prompt and decode rates depend on the model.</b> See the <a href="#inference-retake">inference results</a> for rates through 32k cached tokens.</li>
+      <li><b>Speculative decoding helps Glimmer.</b> The <a href="#dflash-server">DFlash server test</a> reports throughput and its output caveat.</li>
     </ul>
-    <h3>Pool makes no difference once a model is resident</h3>
+    <h3>Model loading across pools</h3>
     {table(["Model", "Loaded from", "Cold load", "pp512 tok/s", "tg128 tok/s"], pool_rows)}
-    <h3>All resident-model results</h3>
-    {table(["Model", "Backend", "Cold load", "pp512 tok/s", "tg128 tok/s", "tg128 @ 55k"], rows)}
-    <h3>Against the vendor's published figures</h3>
-    {table(["Model", "Backend", "Ours tg128", "Minisforum reports", "Ours ÷ vendor"], vend)}
-    <p class="note">Our figures here come from separate runs using the vendor's llama-bench invocation, so they differ slightly from the table above. Vendor figures are quoted from Minisforum's product page, which states no test conditions beyond all layers offloaded and flash attention on.</p>
     <h3>What the data does not support</h3>
     <ul class="gaps">
       <li>Vector-database IO was not benchmarked directly. Putting the index on NVMe, on a small-recordsize dataset or a zvol, follows from the random-IO results.</li>
@@ -849,59 +854,106 @@ def ext_src(sid):
     return f'<a href="{esc(s["url"])}" title="{esc(s["conditions"])}">{esc(s["name"])}</a>'
 
 
-def competitive():
+def inference_retake(heading, data_dir, table_class):
+    retake = DATA["vulkan_retest"]["inference_retake"]
+
+    models = {"20b": "GPT-OSS 20B MXFP4", "120b": "GPT-OSS 120B MXFP4",
+              "mg15": "Muse Glimmer 1.5 30B INT4-Q4_K", "q122": "Qwen3.5-122B-A10B Q4_K_M"}
+    chosen = []
+    for model, label in models.items():
+        for depth in (0, 4096, 16384, 32768):
+            pp = m(inference_path(model, "pp512", depth), "toks")
+            tg = m(inference_path(model, "tg128", depth), "toks")
+            chosen.append([label, f"{depth:,}", f"{pp} / {tg}"])
+
+    return (
+        f'<h3 id="inference-retake">{heading}</h3>\n'
+        f"<p>Measured {esc(retake['date'])} on the N5 MAX with llama.cpp {esc(retake['release'][0])} and "
+        "Mesa/RADV 26.3.2. The chosen configuration uses Vulkan, the read-only NVMe model mount and "
+        '<code>-lm none</code>. See the <a href="#ai-software">software release record</a>.</p>\n'
+        f"<p>{esc(retake['os'])} on Proxmox {esc(retake['proxmox'])}, kernel {esc(retake['kernel'])}, "
+        f"pve-firmware {esc(retake['pve_firmware'])}, VBIOS {esc(retake['vbios'])}. "
+        "Full GPU offload, flash attention, f16 KV, batch 2,048, microbatch 512, eight threads and "
+        "<code>RADV_PERFTEST</code> unset. Each row averages two passes with two internal repetitions per cell.</p>\n"
+        "<p><strong>Chosen configuration</strong> (pp512 / tg128, tok/s).</p>\n"
+        + table(["Model", "Cached tokens", "Prompt / generation"], chosen, table_class)
+        + f'\n<p><a href="{data_dir}/vulkan-retest.json">Per-pass samples and exact parameters</a>.</p>'
+    )
+
+
+def matched_models(heading, table_class):
+    rows = []
+    for depth in (0, 4096, 16384, 32768):
+        row = [f"{depth:,}"]
+        for model in ("q27", "mg15"):
+            path = f"vulkan_retest.inference_retake.matched_models.results.[model={model}&depth={depth}"
+            row.append(f"{m(path + '&metric=pp512].tps', 'toks')} / {m(path + '&metric=tg128].tps', 'toks')}")
+        rows.append(row)
+
+    return (
+        f'<h3 id="matched-models">{heading}</h3>\n'
+        "<p>We reran the former LocalAI model, Qwen3.8-27B UD-Q4_K_XL, and Muse Glimmer 1.5 30B "
+        "INT4-Q4_K on the same b13548 Vulkan stack, with f16 KV and NVMe <code>-lm none</code>. "
+        "Two interleaved passes used two internal repetitions per cell. Prompt throughput was similar at "
+        "depth zero. Glimmer decoded faster at every tested depth.</p>\n"
+        "<p><strong>llama-bench</strong> (pp512 / tg128, tok/s).</p>\n"
+        + table(["Cached tokens", "Qwen3.8-27B", "Muse Glimmer 1.5 30B"], rows, table_class)
+    )
+
+
+def dflash_server(heading, data_dir, table_class):
+    path = "vulkan_retest.dflash.results.[draft_max=5"
+    greedy = m(path + "&temperature=0.0].tps", "toks")
+    sampled = m(path + "&temperature=0.7].tps", "toks")
+    return (
+        f'<h3 id="dflash-server">{heading}</h3>\n'
+        "<p>We measured Glimmer 1.5 30B with its DFlash draft model in llama-server b13548 on the NVMe Vulkan setup. "
+        "The server used one slot, a 65,536-token context, flash attention, q8_0 KV and the vision projector loaded. "
+        "The test used six fixed text prompts, 768 generated tokens, two passes per temperature and seed 42. "
+        "Throughput divides total generated tokens by total server-reported generation time. "
+        "The five-token draft limit produced the highest measured throughput.</p>\n"
+        + table(["Configuration", "Temperature 0 (tok/s)", "Temperature 0.7 (tok/s)"],
+                [["DFlash, 5 draft tokens", greedy, sampled]], table_class)
+        + "\n<p>Greedy output differed from the draft-off runs. "
+        "As of December 20, LocalAI runs Glimmer on b13548 with a four-token DFlash draft limit. "
+        f'<a href="{data_dir}/vulkan-retest.json">Per-request timing and acceptance data</a>.</p>'
+    )
+
+
+def competitive_tables(table_class):
     blocks = []
-    for model, backends in [("gpt-oss-20b-mxfp4", ["HIP", "Vulkan"]), ("gpt-oss-120b-mxfp4", ["HIP", "Vulkan"]),
-                            ("llama2-7b-q4-0", ["HIP"])]:
-        rows = []
-        for be in backends:
-            p = AI(model, be, "btrfs")
-            rows.append(["<b>N5 MAX (this page)</b>", "HIP (ROCm)" if be == "HIP" else "Vulkan (RADV)",
-                         m(p + ".pp512_card", "toks"), m(p + ".tg128_card", "toks"), "our measurement"])
+    for model, key in [("gpt-oss-20b-mxfp4", "20b"), ("gpt-oss-120b-mxfp4", "120b")]:
+        rows = [["<b>N5 MAX (this page)</b>", "Vulkan (RADV)",
+                 m(inference_path(key, "pp512"), "toks"), m(inference_path(key, "tg128"), "toks"),
+                 "December 20 inference test"]]
         for rec in DATA[EXT]["llm"]:
             if rec["model"] != model:
                 continue
-            p = f"{EXT}.llm.[id={rec['id']}]"
-            rows.append([esc(rec["label"]), esc(rec["backend"]), m(p + ".pp512", "toks"), m(p + ".tg128", "toks"),
+            path = f"{EXT}.llm.[id={rec['id']}]"
+            rows.append([esc(rec["label"]), esc(rec["backend"]), m(path + ".pp512", "toks"), m(path + ".tg128", "toks"),
                          ext_src(rec["src"]) + ' <span class="tag">external</span>'])
         blocks.append(f"<h3>{MODEL_NAMES[model]}</h3>" +
-                      table(["Machine", "Backend", "Prompt pp512 (tok/s)", "Decode tg128 (tok/s)", "Source"], rows, "data comparison"))
-    arms = DATA["drivers"]["arms"]
-    drows = []
-    for mdl in ("20b", "120b"):
-        row = [f"gpt-oss-{mdl}"]
-        for arm in "AB":
-            q = f"drivers.results.[id={arm}-{mdl}]"
-            row.append(f"{m(q + '.pp512', 'toks')} ± {m(q + '.pp512_sd', 'toks')} / {m(q + '.tg128', 'toks')} ± {m(q + '.tg128_sd', 'toks')}")
-        drows.append(row)
-    driver_html = (
-        "<h3>Driver check</h3>"
-        "<p>Other sources run newer graphics drivers than our test image, so we reran the Vulkan tests with both. "
-        f"The same llama.cpp build ran in two containers on the N5 MAX: Mesa {esc(arms['A']['mesa'])} with glslc {esc(arms['A']['glslc'])} (our test image) "
-        f"and Mesa {esc(arms['B']['mesa'])} with shaderc {esc(arms['B']['glslc'])}. Host kernel Linux 7.3.8. One run each, tokens per second, prompt pp512 / decode tg128.</p>"
-        + table(["Model", f"Mesa {arms['A']['mesa'].split('-')[0]} (test image)", f"Mesa {arms['B']['mesa'].split('-')[0]} (newer)"], drows, "data comparison")
-        + "<p class=\"note\">The newer stack did not change the results beyond about the run-to-run spread. "
-        "These container runs sit below our sealed figures above (a different kernel, model loading through mmap, one run each), so they compare the two driver sets and are not new headline numbers. "
-        "Raw files: <a href=\"data/driver-check/\">data/driver-check</a>.</p>")
-    srcs = "".join(f"<li>{ext_src(s['id'])}: {esc(s['machine'])}; {esc(s['conditions'])}.</li>" for s in DATA[EXT]["llm_sources"])
+                      table(["Machine", "Backend", "Prompt pp512 (tok/s)", "Decode tg128 (tok/s)", "Source"], rows, table_class))
+    return "".join(blocks)
+
+
+def competitive():
     return f"""
 <section id="competitive" class="band alt">
   <div class="wrap">
     <h2>Competitive analysis</h2>
-    <p class="lede">How the N5 MAX's local-AI numbers sit next to other 128&nbsp;GB desktop machines: another Ryzen AI Max+ 395 system and Apple's M5 Max, the chip in the 128&nbsp;GB Mac Studio.</p>
+    <p class="lede">GPT-OSS on the N5 MAX compared with the Ryzen AI Max+ 395 Framework Desktop.</p>
     <p class="note"><b>External benchmarks, not run by us.</b> Rows marked <span class="tag">external</span> are copied as published from the linked sources (retrieved {esc(DATA[EXT]['retrieved'])}) and are in <a href="data/external.json">external.json</a>. Only rows with the same model, quantisation and llama-bench tests as ours (pp512, tg128) are tabled; drivers, llama.cpp builds and flags differ between sources.
-      Ours: llama-bench pp512/tg128, all layers on the GPU, flash attention on, f16 KV cache, model resident in memory.</p>
-    {''.join(blocks)}
-    {driver_html}
-    <h3>Sources and conditions</h3>
-    <ul class="method">{srcs}</ul>
+      Our December run used full GPU offload, flash attention and an f16 KV cache. See <a href="#ai-software">software versions</a>.</p>
+    {competitive_tables("data comparison")}
+    {inference_retake("December 20 inference retake", "data", "data")}
+    {matched_models("Glimmer and Qwen on the same stack", "data")}
+    {dflash_server("Glimmer with DFlash", "data", "data")}
   </div>
 </section>"""
 
 
 def conclusion():
-    oss = AI("gpt-oss-120b-mxfp4", "Vulkan", "btrfs")
-    qw = AI("qwen3.5-122b-a10b-q4km", "Vulkan", "btrfs")
     return f"""
 <section id="conclusion" class="band">
   <div class="wrap">
@@ -912,7 +964,7 @@ def conclusion():
     <p>Businesses and organizations increasingly need exactly this kind of local AI system, and the N5 MAX meets that need.</p>
     <p class="note">Price comparison: US prices seen in December 2026, drives not included. Prices are moving quickly.</p>
     <ul class="take">
-      <li><b>Local AI that fits on a shelf.</b> 128&nbsp;GB of unified memory runs 120B-class mixture-of-experts models at interactive speed: gpt-oss-120b decodes at {m(oss + '.tg128_card', 'toks', 'tok/s')} and Qwen3.5-122B-A10B at {m(qw + '.tg128_card', 'toks', 'tok/s')}.</li>
+      <li><b>Local AI that fits on a shelf.</b> 128&nbsp;GB of unified memory runs 120B-class mixture-of-experts models at interactive speed: gpt-oss-120b decodes at {m(inference_path('120b', 'tg128'), 'toks', 'tok/s')} and Qwen3.5-122B-A10B at {m(inference_path('q122', 'tg128'), 'toks', 'tok/s')}.</li>
       <li><b>A real NAS in the same box.</b> Five NVMe slots give {m(RZ1 + '.usable_tib', 'tib', 'TiB')} of RAIDZ1 flash at {st(T(RZ1, SEQR), 'bw_gbps', 'gbps', 'GB/s')} cold reads, and the five 3.5″ bays add {m(HZ2 + '.usable_tib', 'tib', 'TiB')} of RAIDZ2 hard-drive capacity beside it.</li>
       <li><b>It survives failures.</b> RAIDZ1 kept {m(DG('zfs-raidz1') + '.ratios.' + SEQR + '.degraded_pct_of_healthy', 'pct', '%')} of its read speed with a drive pulled, and RAIDZ2 rebuilt in {dv('minutes', [DG('zfs-raidz2') + '.rebuild_wall_s'], 'min')}.</li>
       <li><b>It moves data at 10GbE.</b> iperf3 reached {m(NET + '.headline.best_toward_n5_gbit_s', 'gbps', 'Gbit/s')} toward the box.</li>
@@ -930,7 +982,7 @@ def downloads():
     <ul class="dl">
       <li><a href="report/N5-MAX-final-report.pdf">Final report (PDF)</a>: the print edition with evidence tables.</li>
       <li><a href="report/">Final report (HTML print edition)</a></li>
-      <li><a href="data/sealed-metrics.json">sealed-metrics.json</a>: every measured figure on this page; <a href="data/external.json">external.json</a>: rated specs and other publications' figures, with sources.</li>
+      <li><a href="data/sealed-metrics.json">sealed-metrics.json</a> for campaign metrics, <a href="data/vulkan-retest.json">vulkan-retest.json</a> for AI retest measurements, and <a href="data/external.json">external.json</a> for rated specs and other publications' figures.</li>
       <li><a href="matrix/">Campaign matrix</a>: run status and timestamps, not results.</li>
       <li><a href="telemetry-viz/">M.2 telemetry lab</a>: playback of early stage-1 runs and synthetic <b>DEMO</b> data, not results.</li>
     </ul>
@@ -985,7 +1037,7 @@ def page():
   </nav>
 {body}
   <footer class="foot"><div class="wrap">
-    <p>Generated {esc(DATA['page']['generated_utc'])} at Bitcoin block {m('page.block_height', 'id')} · experiments run {esc(DATA['meta']['experiments']['first'])} to {esc(DATA['meta']['experiments']['last'])} · drive labels SN1–SN5 only</p>
+    <p>Generated {esc(DATA['page']['generated_utc'])} at Bitcoin block {m('page.block_height', 'id')} · experiments run {esc(DATA['meta']['experiments']['first'])} to {esc(DATA['vulkan_retest']['inference_retake']['date'])} · drive labels SN1–SN5 only</p>
     <p>© 2026 Reckless Systems</p>
   </div></footer>
   <script type="application/json" id="n5-data">{blob}</script>
@@ -996,15 +1048,38 @@ def page():
 
 def main():
     out = page()
+    with open(REPORT, encoding="utf-8") as fh:
+        report = fh.read()
+    before, remainder = report.split("<!-- vulkan-retest:start -->", 1)
+    _, after = remainder.split("<!-- vulkan-retest:end -->", 1)
+    report_section = "\n".join([
+        inference_retake("4.1 December 20 inference results", "../data", "cmp"),
+        matched_models("4.2 Glimmer and Qwen on the same stack", "cmp"),
+        dflash_server("4.3 Glimmer with DFlash", "../data", "cmp"),
+    ])
+    report_out = f"{before}<!-- vulkan-retest:start -->\n{report_section}\n<!-- vulkan-retest:end -->{after}"
+    before, remainder = report_out.split("<!-- ai-software:start -->", 1)
+    _, after = remainder.split("<!-- ai-software:end -->", 1)
+    software_section = ai_software("../data", "cmp")
+    report_out = f"{before}<!-- ai-software:start -->\n{software_section}\n<!-- ai-software:end -->{after}"
+    before, remainder = report_out.split("<!-- current-competitive:start -->", 1)
+    _, after = remainder.split("<!-- current-competitive:end -->", 1)
+    report_out = f"{before}<!-- current-competitive:start -->\n{competitive_tables('cmp')}\n<!-- current-competitive:end -->{after}"
     if "--check" in sys.argv:
         cur = open(OUT, encoding="utf-8").read()
         if cur != out:
             print("index.html is stale: run python3 scripts/site/build.py", file=sys.stderr)
             return 1
-        print("index.html matches data/sealed-metrics.json")
+        if report != report_out:
+            print("Generated report sections are stale: run python3 scripts/site/build.py", file=sys.stderr)
+            return 1
+        print("index.html and the generated report sections match the benchmark data")
         return 0
     with open(OUT, "w", encoding="utf-8") as fh:
         fh.write(out)
+    if report != report_out:
+        with open(REPORT, "w", encoding="utf-8") as fh:
+            fh.write(report_out)
     print(f"wrote {OUT} ({len(out)} bytes, {len(CHARTS)} charts)")
     return 0
 
