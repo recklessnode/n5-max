@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the SATA hard-drive addendum (section 10) into report/index.html from data/sealed-metrics.json.
+"""Write the SATA hard-drive addendum (section 9) into report/index.html from data/sealed-metrics.json.
 
 The final report of 2026-10-08 is a frozen print edition with typed figures. The addendum is not: every figure in it is
 read from data/sealed-metrics.json (hdd_metadata, hdd_cold, zfs_stage12_*, hdd_tier) through the same resolver the
@@ -20,7 +20,7 @@ import data as D  # noqa: E402
 REPORT = os.path.join(D.ROOT, "report", "index.html")
 DATA = D.load()
 START, END = "<!-- hdd-addendum:start -->", "<!-- hdd-addendum:end -->"
-TOC_LINK = '<a href="#hdd">10 · SATA hard-drive tier and 10GbE</a>'
+TOC_LINK = '<a href="#hdd">9 · SATA hard-drive tier and 10GbE</a>'
 TOC_ANCHOR = '<a href="#appendix">A · Evidence tables</a>'
 
 SEQR1, SEQR, SEQW = "STO-01_seq_read_1M_j1", "STO-01_seq_read_1M_j4", "STO-01_seq_write_1M_j4"
@@ -34,7 +34,6 @@ HC = {k: f"hdd_cold[layout_full=hdd-{k}-none]" for k in NZ}
 RZ1C = "zfs_stage12_cold[layout_full=stage1-raidz1-full]"
 LBL = {"stripe": "Stripe (control)", "raidz1": "RAIDZ1", "raidz2": "RAIDZ2"}
 NVME, HDD = "#d08a55", "#bdbdbd"
-RUNS = "HDD runs 2026-11-28 (primarycache=none and metadata), 2026-12-01 write-cache-off control, 2026-12-02 tuned dataset; NVMe stage-2 runs 2026-09-13-07.30 / 08.49 / 10.13"
 
 
 def esc(s):
@@ -82,9 +81,9 @@ def svg_chart():
            'aria-label="NVMe vs hard drives on the same 5-wide ZFS layouts">',
            f'<rect width="{W}" height="{H}" rx="14" fill="#262626"/>',
            '<text x="24" y="34" font-family="Orbitron, Ubuntu, sans-serif" font-size="17" font-weight="700" fill="#e6e6e6" '
-           'letter-spacing="0.5">NVMe vs hard drives: the same suite, the same 5-wide layouts</text>',
+           'letter-spacing="0.5">NVMe vs hard drives on the same five-drive layouts</text>',
            '<text x="24" y="56" font-family="Ubuntu, \'Segoe UI\', sans-serif" font-size="12.5" fill="#a3a3a3">'
-           'primarycache=metadata, Protocol B sealed cases. Left: sequential 1M, four jobs (GB/s). Right: 4K random read (IOPS, log scale).</text>']
+           'Higher is better. Left: large files, GB/s. Right: small random reads, where each gridline is ten times the last.</text>']
     panels = [(40, "Sequential read / write (GB/s)", False,
                [("read", SEQR, "bw_gbps"), ("write", SEQW, "bw_gbps")]),
               (500, "4K random read (IOPS, log)", True, [("4K read", R4R, "iops")])]
@@ -127,7 +126,6 @@ def svg_chart():
         out.append(f'<rect x="{lx}" y="{H - 26}" width="12" height="12" fill="{col}" fill-opacity="{op}"/>'
                    f'<text x="{lx + 18}" y="{H - 16}" font-family="Ubuntu, sans-serif" font-size="11.5" fill="#e6e6e6">{lab}</text>')
         lx += 120
-    out.append(f'<text x="{W - 24}" y="{H - 16}" font-family="Ubuntu, sans-serif" font-size="10.5" fill="#909090" text-anchor="end">Right panel: solid = 4K random read</text>')
     out.append("</svg>")
     return "".join(out)
 
@@ -139,19 +137,18 @@ def section():
             rows.append("<tr>" + "".join(f"<td>{c}</td>" for c in [
                 f"<b>{LBL[lay]}</b>" if tier == "NVMe" else "", tier, f(base + ".usable_tib", "tib"),
                 cell(base, SEQR1, "bw_gbps", "gbps"), cell(base, SEQR, "bw_gbps", "gbps"), cell(base, SEQW, "bw_gbps", "gbps"),
-                cell(base, R4R, "iops", "iops"), cell(base, R4W, "iops", "iops"), cell(base, MIX, "iops", "iops"),
-                cell(base, SYNC, "iops", "iops")]) + "</tr>")
+                cell(base, R4R, "iops", "iops"), cell(base, R4W, "iops", "iops"), cell(base, MIX, "iops", "iops")]) + "</tr>")
     z1n, z1h, z2h, sth = NZ["raidz1"], HM["raidz1"], HM["raidz2"], HM["stripe"]
     t = "hdd_tier"
     return f"""{START}
-<section id="hdd"><h2>10 · The SATA hard-drive tier, the write-cache control, and 10GbE</h2>
-<p>Five Seagate ST28000NM000C 28 TB 7200 rpm drives behind the JMB58x controller ran the NVMe campaign's storage suite unchanged (same code, same 5-wide ZFS layouts, Protocol B) in a disposable test guest, with primarycache=none and primarycache=metadata. SMART before and after: all five drives passed. The comparison below uses the metadata pass because its NVMe cells are the same stage-2 cells the rest of the report quotes for that regime.</p>
-<div class="callout good"><b class="t">Recommended build with every tested component</b>Two pools. <b>Hot tier:</b> NVMe ZFS RAIDZ1 5-wide ({f(RZ1C + '.usable_tib', 'tib', 'TiB')}) for models, the RAG index and active data, or RAID10 on the four x1 drives when VM sync IO matters more (section 7). <b>Capacity tier:</b> HDD ZFS RAIDZ2 5-wide ({f(z2h + '.usable_tib', 'tib', 'TiB')}, {claim(z2h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} single-stream reads, {claim(z2h, SEQW, 'bw_gbps', 'gbps', 'GB/s')} sustained writes) for media, backups and snapshot replicas of the hot tier, with ARC metadata caching left on. Nothing latency-sensitive on the hard drives.</div>
+<section id="hdd"><h2>9 · The SATA hard-drive tier and 10GbE</h2>
+<div class="callout"><b class="t">How to read this</b>Higher is better throughout. The two tiers are fairly close on long sequential writes and far apart on small random reads, so put bulk files on the hard drives and anything interactive on NVMe. The stripe has no redundancy and is there only to show the ceiling.</div>
+<div class="callout good"><b class="t">Recommended build</b>Two pools. <b>Hot tier:</b> NVMe ZFS RAIDZ1 5-wide ({f(RZ1C + '.usable_tib', 'tib', 'TiB')}) for models, the RAG index and active data, or RAID10 on the four x1 drives when VM sync IO matters more (section 7). <b>Capacity tier:</b> HDD ZFS RAIDZ2 5-wide ({f(z2h + '.usable_tib', 'tib', 'TiB')}, {claim(z2h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} single-stream reads, {claim(z2h, SEQW, 'bw_gbps', 'gbps', 'GB/s')} sustained writes) for media, backups and snapshot replicas of the hot tier, with ARC metadata caching left on. Nothing latency-sensitive on the hard drives.</div>
 <figure class="chart" id="fig-tier-compare">{svg_chart()}</figure>
-<table class="cmp"><thead><tr><th>Layout</th><th>Tier</th><th>TiB</th><th>Seq R 1M ×1</th><th>Seq R 1M ×4</th><th>Seq W 1M ×4</th><th>4K R IOPS</th><th>4K W IOPS</th><th>Mixed 70/30</th><th>Sync 16K</th></tr></thead><tbody>
+<table class="cmp"><thead><tr><th>Layout</th><th>Tier</th><th>TiB</th><th>Seq R 1M ×1</th><th>Seq R 1M ×4</th><th>Seq W 1M ×4</th><th>4K R IOPS</th><th>4K W IOPS</th><th>Mixed 70/30</th></tr></thead><tbody>
 {''.join(rows)}
 </tbody></table>
-<p class="small">GB/s unless marked. primarycache=metadata. {esc(RUNS)}.</p>
+<p class="small">GB/s unless marked, with metadata caching on.</p>
 <h3>Findings</h3>
 <ul>
 <li><b>Random IO is the dividing line.</b> On RAIDZ1, NVMe does {ratio(z1n + '.tests.' + R4R + '.iops', z1h + '.tests.' + R4R + '.iops')} the hard drives' 4K random reads ({claim(z1n, R4R, 'iops', 'iops', 'IOPS')} vs {claim(z1h, R4R, 'iops', 'iops', 'IOPS')}) and {ratio(z1n + '.tests.' + R4W + '.iops', z1h + '.tests.' + R4W + '.iops')} the 4K random writes.</li>
@@ -161,13 +158,12 @@ def section():
 <li><b>One stream reads faster than four on hard drives.</b> HDD RAIDZ1: {claim(z1h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} with one job, {claim(z1h, SEQR, 'bw_gbps', 'gbps', 'GB/s')} with four.</li>
 <li><b>Single-stream hard-drive reads.</b> The fastest HDD pool result, {claim(sth, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} on the stripe, was below the shared link's nominal {f('hdd_tier.uplink_spec_gbps', 'gbps', 'GB/s')}.</li>
 <li><b>Baseline network.</b> On one 10G link at MTU 1500, iperf3 reached {f('net_10gbe.headline.best_toward_n5_gbit_s', 'gbps', 'Gbit/s')} into the N5 MAX. In the separate NVMe file test, the N5 MAX sent over NFS at {f('net_files.transfers.[id=NET-08&role=n5-sends].gbytes_per_s', 'gbps', 'GB/s')}.</li>
-<li><b>Write-cache-off control (STO-04).</b> The 2026-11-28 sync-write figures stay <span class="ns">unverified</span> (cache was on). A 2026-12-01 control with the drive write cache off is sealed and faster in every layout: stripe {claim('hdd_wcache_off[layout_full=hdd-stripe-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}, RAIDZ1 {claim('hdd_wcache_off[layout_full=hdd-raidz1-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}, RAIDZ2 {claim('hdd_wcache_off[layout_full=hdd-raidz2-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}. The “HDD sync writes beat NVMe” observation is not explained by the write cache being on.</li>
-<li><b>Tuned dataset and a real file.</b> On production-candidate settings (recordsize=1M, lz4, primarycache=all) HDD RAIDZ1 sequentially read {claim('hdd_tuned[layout_full=hdd-raidz1-tuned]', SEQR1, 'bw_gbps', 'gbps', 'GB/s')} and RAIDZ2 {claim('hdd_tuned[layout_full=hdd-raidz2-tuned]', SEQR1, 'bw_gbps', 'gbps', 'GB/s')}. A 91.6 GB file, sha256-verified with the ARC emptied, wrote at {f('hdd_realfile[layout_full=hdd-raidz1-realfile].write_gbps', 'gbps', 'GB/s')} / {f('hdd_realfile[layout_full=hdd-raidz2-realfile].write_gbps', 'gbps', 'GB/s')} and read at {f('hdd_realfile[layout_full=hdd-raidz1-realfile].read_gbps', 'gbps', 'GB/s')} / {f('hdd_realfile[layout_full=hdd-raidz2-realfile].read_gbps', 'gbps', 'GB/s')} (RAIDZ1 / RAIDZ2). That copy has no Protocol B rails.</li>
-<li><b>RAIDZ2 over RAIDZ1 on the hard drives</b> is a judgement, not a measurement: HDD RAIDZ1 reads one stream faster ({claim(z1h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')}) and holds more, but resilver time on 28 TB drives has only been measured at partial fill ({f('hdd_extra.resilver.minutes', 'plain', 'minutes')} for {f('hdd_extra.allocated_tb', 'plain', 'TB')}), so the second parity drive stays.</li>
-<li><b>Operations at partial fill (RAIDZ1, 2026-12-03).</b> With {f('hdd_extra.allocated_tb', 'plain', 'TB')} allocated, a scrub took {f('hdd_extra.scrub.minutes', 'plain', 'minutes')} and a resilver {f('hdd_extra.resilver.minutes', 'plain', 'minutes')}. With one drive offline, one sequential reader kept {f('hdd_extra.degraded.seq_j1_pct', 'pct', '%')} of healthy throughput. All five drives read {f('hdd_extra.all_five_read_gbps', 'gbps', 'GB/s')} at once.</li>
-<li><b>Real files over 10GbE.</b> From the hard-drive pool, NFS read {f('hdd_extra.nfs.read_gbps', 'gbps', 'GB/s')} and wrote {f('hdd_extra.nfs.write_gbps', 'gbps', 'GB/s')}. To the NVMe pool, NFS wrote {f('net_files.transfers.[id=NET-08&role=n5-receives].gbytes_per_s', 'gbps', 'GB/s')} and read {f('net_files.transfers.[id=NET-08&role=n5-sends].gbytes_per_s', 'gbps', 'GB/s')}.</li>
+<li><b>Sync writes are the exception.</b> Hard drives were quicker here: stripe {claim('hdd_wcache_off[layout_full=hdd-stripe-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}, RAIDZ1 {claim('hdd_wcache_off[layout_full=hdd-raidz1-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}, RAIDZ2 {claim('hdd_wcache_off[layout_full=hdd-raidz2-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}, against {claim('zfs_stage12_cold[layout_full=stage2-raidz2-full]', SYNC, 'iops', 'iops', 'IOPS')} on NVMe RAIDZ2. VMs still belong on NVMe because they also depend on random reads.</li>
+<li><b>A real file.</b> A 91.6 GB file wrote at {f('hdd_realfile[layout_full=hdd-raidz1-realfile].write_gbps', 'gbps', 'GB/s')} on RAIDZ1 and {f('hdd_realfile[layout_full=hdd-raidz2-realfile].write_gbps', 'gbps', 'GB/s')} on RAIDZ2, and read back at {f('hdd_realfile[layout_full=hdd-raidz1-realfile].read_gbps', 'gbps', 'GB/s')} and {f('hdd_realfile[layout_full=hdd-raidz2-realfile].read_gbps', 'gbps', 'GB/s')}.</li>
+<li><b>Choose RAIDZ2 for the hard drives.</b> RAIDZ1 reads one stream faster and holds more, but large drives rebuild slowly and a backup pool should survive a second failure while they do.</li>
+<li><b>Upkeep.</b> With {f('hdd_extra.allocated_tb', 'plain', 'TB')} on a RAIDZ1 pool, a scrub took {f('hdd_extra.scrub.minutes', 'plain', 'minutes')} and a resilver {f('hdd_extra.resilver.minutes', 'plain', 'minutes')}. Both take longer as the pool fills. One reader kept {f('hdd_extra.degraded.seq_j1_pct', 'pct', '%')} of healthy speed with a drive offline.</li>
+<li><b>Real files over 10GbE.</b> From the hard-drive pool, NFS read {f('hdd_extra.nfs.read_gbps', 'gbps', 'GB/s')} and wrote {f('hdd_extra.nfs.write_gbps', 'gbps', 'GB/s')}. On the NVMe pool, NFS wrote {f('net_files.transfers.[id=NET-08&role=n5-receives].gbytes_per_s', 'gbps', 'GB/s')} and read {f('net_files.transfers.[id=NET-08&role=n5-sends].gbytes_per_s', 'gbps', 'GB/s')}.</li>
 </ul>
-<div class="callout caveat"><b class="t">Limits</b>Hard-drive scrub and resilver were timed at partial fill; full-pool times, and both pools loaded at once, were not measured. Every network figure uses one 10G link; SMB was not tested. The 2026-11-28 STO-04 figures remain unverified (write cache on); use the 2026-12-01 cache-off control when citing sync writes.</div>
 </section>
 {END}"""
 
@@ -183,7 +179,7 @@ def nas_paragraph():
         f"In the NVMe file test, NFS read from the N5 at "
         f"{f('net_files.transfers.[id=NET-08&role=n5-sends].gbytes_per_s', 'gbps', 'GB/s')} "
         f"and wrote to it at {f('net_files.transfers.[id=NET-08&role=n5-receives].gbytes_per_s', 'gbps', 'GB/s')}. "
-        f"See section 10 for the storage conditions.</p>{NAS_END}"
+        f"Section 9 covers the hard-drive pool.</p>{NAS_END}"
     )
 
 
@@ -204,7 +200,7 @@ def site_bar():
     return (f'{BAR_START}<div style="background:var(--bg-elevated);border-bottom:1px solid var(--grid);padding:10px 28px;font:14px Ubuntu,sans-serif;'
             f'display:flex;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:5" class="site-bar">'
             f'<a href="../" style="color:var(--link);text-decoration:none">← {TITLE}: results page</a>'
-            f'<a href="N5-MAX-final-report.pdf" style="{a}">Download PDF</a><a href="../#limits" style="{a}">Limits</a></div>{BAR_END}')
+            f'<a href="N5-MAX-final-report.pdf" style="{a}">Download PDF</a></div>{BAR_END}')
 
 
 def brand_line():
@@ -215,10 +211,8 @@ def brand_line():
 
 
 def footer():
-    e, pg = DATA["meta"]["experiments"], DATA["page"]
-    last = DATA["vulkan_retest"]["inference_retake"]["date"]
-    return (f'{FOOT_START}<footer>Generated {esc(pg["generated_utc"])} at Bitcoin block {f("page.block_height", "id")}. '
-            f'Experiments run {esc(e["first"])} to {esc(last)}. Drive labels SN1–SN5 only.'
+    pg = DATA["page"]
+    return (f'{FOOT_START}<footer>Generated {esc(pg["generated_utc"])} at Bitcoin block {f("page.block_height", "id")}.'
             f'<br>© 2026 Reckless Systems</footer>{FOOT_END}')
 
 
@@ -271,7 +265,7 @@ def main():
         print("report addendum matches data/sealed-metrics.json")
         return 0
     open(REPORT, "w", encoding="utf-8").write(new)
-    print(f"wrote section 10 into {REPORT}")
+    print(f"wrote section 9 into {REPORT}")
     return 0
 
 

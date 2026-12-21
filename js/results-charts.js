@@ -133,6 +133,7 @@
       };
     }
     if (spec.max) valAxis.max = spec.max;
+    if (spec.axis_minutes) valAxis.ticks.stepSize = 1200; // 20-minute gridlines
     if (spec.axis_minutes) valAxis.ticks.callback = function (seconds) {
       return (seconds / 60).toLocaleString("en-US", { maximumFractionDigits: 1 });
     };
@@ -229,9 +230,13 @@
     var plot = document.getElementById("ex-chart");
     plot.innerHTML = DATA.explorer.axes.map(function (axis) {
       var max = maxima[axis.key];
-      var benchmark = max.v === null ? "No published measurements" :
-        "Best in regime: " + fmt(max.v, axis.unit) + " · " + max.who;
-      var marks = picks.map(function (config) {
+      var benchmark = max.v === null ? "No figure" :
+        "Best recorded: " + fmt(max.v, axis.unit) + " · " + max.who;
+      var ordered = picks.slice().sort(function (a, b) { // best first; missing figures last
+        var x = a.values[axis.key], y = b.values[axis.key];
+        return (x === null) - (y === null) || y - x;
+      });
+      var marks = ordered.map(function (config) {
         var value = config.values[axis.key];
         var fraction = value === null || !max.v ? null : value / max.v;
         var mark = fraction === null ? "" : '<span class="ex-dot" aria-hidden="true" style="--position:' +
@@ -242,16 +247,16 @@
           '<span class="ex-value">' + html(value === null ? config.notes[axis.key] : fmt(value, axis.unit)) +
           '</span></li>';
       }).join("");
-      return '<section class="ex-metric"><h3>' + html(axis.label) + '</h3><ul>' + marks +
+      return '<section class="ex-metric"><h3>' + html(axis.label) + ' <span class="better">↑ Higher is better</span></h3><ul>' + marks +
         '</ul><p class="cap">' + html(benchmark) + '</p></section>';
     }).join("");
 
     var head = '<tr><th scope="col">Layout</th>' + DATA.explorer.axes.map(function (a) {
       return '<th scope="col">' + html(a.label) + '<br><small>' + html(a.unit) + '</small></th>';
     }).join("") + '</tr>';
-    var best = '<tr class="best"><th scope="row">Best in regime</th>' + DATA.explorer.axes.map(function (axis) {
+    var best = '<tr class="best"><th scope="row">Best recorded</th>' + DATA.explorer.axes.map(function (axis) {
       var max = maxima[axis.key];
-      return '<td>' + (max.v === null ? 'No published value' :
+      return '<td>' + (max.v === null ? '—' :
         html(fmt(max.v, axis.unit)) + '<br><small>' + html(max.who) + '</small>') + '</td>';
     }).join("") + '</tr>';
     var rows = picks.map(function (c) {

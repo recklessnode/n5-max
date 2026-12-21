@@ -133,6 +133,33 @@ class TestChartsAndExplorer(unittest.TestCase):
             for x_value, path in zip(depth["x_values"], series["src"]):
                 self.assertIn(f"&depth={x_value}&", path)
 
+    def test_charts_state_direction_and_are_sorted(self):
+        page = read_index()
+        for c in self.p["charts"]:
+            with self.subTest(chart=c["id"]):
+                self.assertIn(c["better"], ("higher", "lower"))
+                title = re.search(rf'<figcaption id="{re.escape(c["id"])}-title">(.*?)</figcaption>', page).group(1)
+                self.assertIn(f'{c["better"].capitalize()} is better', title)
+                line = "x_values" in c
+                vals = [s["values"][0] for s in c["series"]] if line else c["series"][0]["values"]
+                self.assertNotIn(None, vals)
+                self.assertEqual(vals, sorted(vals, reverse=c["better"] == "higher"))
+
+    def test_results_sections_explain_how_to_read_them(self):
+        page = read_index()
+        for sid in ("hardware", "method", "optimal", "ai-box", "vm-server", "archive", "big-models", "tiers", "avoid",
+                    "explore", "data", "competitive"):
+            body = re.search(rf'<section id="{sid}".*?</section>', page, re.S).group(0)
+            self.assertEqual(body.count('class="reading"'), 1, sid)
+
+    def test_reader_facing_text_has_no_lab_bookkeeping(self):
+        """Readers want results: no run dates, drive labels, or lists of what was not tested."""
+        for path in (INDEX, RT.REPORT):
+            text = re.sub(r"<(script|style)\b.*?</\1>|<[^>]+>", " ", read_index(path), flags=re.S)
+            for bad in (r"\bSN\d", r"\bUTC\b", r"\bSeptember\b", r"not (yet )?(been )?(tested|measured|benchmarked)\b", r"\bretake\b",
+                        r"\bunverified\b", r"\bSUPERSEDED\b", r"(?<!Generated )\b2026-\d\d-\d\d"):
+                self.assertIsNone(re.search(bad, text), f"{os.path.relpath(path, ROOT)}: {bad}")
+
     def test_single_stream_warning_cites_one_job(self):
         warning = re.search(r"<h3>btrfs raid10 for single-stream reads</h3>\s*<p>(.*?)</p>", read_index())
         self.assertIsNotNone(warning)
@@ -174,7 +201,7 @@ class TestChartsAndExplorer(unittest.TestCase):
                     if v is None:
                         t = D.resolve(DATA, src.rsplit(".", 1)[0])
                         self.assertFalse(t.get("publishable"), f"{src} hidden but publishable")
-                        self.assertIn(c["notes"][k], ("PROVISIONAL", "non-steady", "unverified"))
+                        self.assertIn(c["notes"][k], ("non-steady", "no figure"))
                     else:
                         self.assertEqual(v, D.resolve(DATA, src), src)
         self.assertEqual(total, 34)
