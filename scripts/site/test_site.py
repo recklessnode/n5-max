@@ -126,6 +126,20 @@ class TestChartsAndExplorer(unittest.TestCase):
     def setUp(self):
         self.p = payload(read_index())
 
+    def test_inference_uses_measured_context_depths(self):
+        depth = next(chart for chart in self.p["charts"] if chart["id"] == "c-ai-depth")
+        self.assertEqual(depth["x_values"], [0, 4096, 16384, 32768])
+        for series in depth["series"]:
+            for x_value, path in zip(depth["x_values"], series["src"]):
+                self.assertIn(f"&depth={x_value}&", path)
+
+    def test_single_stream_warning_cites_one_job(self):
+        warning = re.search(r"<h3>btrfs raid10 for single-stream reads</h3>\s*<p>(.*?)</p>", read_index())
+        self.assertIsNotNone(warning)
+        sources = re.findall(r'data-src="([^"]+)"', warning.group(1))
+        self.assertEqual(len(sources), 2)
+        self.assertTrue(all("STO-01_seq_read_1M_j1" in path for path in sources))
+
     def test_static_chart_points_are_sealed_values(self):
         n = 0
         for c in self.p["charts"]:
