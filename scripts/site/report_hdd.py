@@ -159,8 +159,8 @@ def section():
 <li><b>Capacity.</b> HDD RAIDZ1 holds {f(z1h + '.usable_tib', 'tib', 'TiB')}, {ratio(z1h + '.usable_tib', RZ1C + '.usable_tib')} the NVMe RAIDZ1; RAIDZ2 holds {f(z2h + '.usable_tib', 'tib', 'TiB')}.</li>
 <li><b>Metadata caching matters on hard drives.</b> HDD RAIDZ2 4K random reads went from {claim(HC['raidz2'], R4R, 'iops', 'iops', 'IOPS')} (primarycache=none) to {claim(z2h, R4R, 'iops', 'iops', 'IOPS')} (metadata); 16K random writes from {claim(HC['raidz2'], R16W, 'iops', 'iops', 'IOPS')} to {claim(z2h, R16W, 'iops', 'iops', 'IOPS')}.</li>
 <li><b>One stream reads faster than four on hard drives.</b> HDD RAIDZ1: {claim(z1h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} with one job, {claim(z1h, SEQR, 'bw_gbps', 'gbps', 'GB/s')} with four.</li>
-<li><b>The controller is not the limit.</b> The best HDD figure, {claim(sth, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} (stripe, one job), is under the Gen3 x2 uplink's {f(t + '.uplink_spec_gbps', 'gbps', 'GB/s')} line rate (a specification, not a measurement).</li>
-<li><b>Network.</b> iperf3 on one 10G link at MTU 1500 reached {f('net_10gbe.headline.best_toward_n5_gbit_s', 'gbps', 'Gbit/s')} ({f('net_10gbe.headline.best_toward_n5_gbps', 'gbps', 'GB/s')}) toward the N5 MAX (PASS). HDD RAIDZ2 reads one stream at {claim(z2h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')}, below it, so a hard-drive client is array-bound. The N5 MAX as sender failed the 8 Gbit/s floor twice, down to {f('net_10gbe.headline.worst_from_n5_gbit_s', 'gbps', 'Gbit/s')}.</li>
+<li><b>Single-stream hard-drive reads.</b> The fastest HDD pool result, {claim(sth, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} on the stripe, was below the shared link's nominal {f('hdd_tier.uplink_spec_gbps', 'gbps', 'GB/s')}.</li>
+<li><b>Baseline network.</b> On one 10G link at MTU 1500, iperf3 reached {f('net_10gbe.headline.best_toward_n5_gbit_s', 'gbps', 'Gbit/s')} into the N5 MAX. In the separate NVMe file test, the N5 MAX sent over NFS at {f('net_files.transfers.[id=NET-08&role=n5-sends].gbytes_per_s', 'gbps', 'GB/s')}.</li>
 <li><b>Write-cache-off control (STO-04).</b> The 2026-11-28 sync-write figures stay <span class="ns">unverified</span> (cache was on). A 2026-12-01 control with the drive write cache off is sealed and faster in every layout: stripe {claim('hdd_wcache_off[layout_full=hdd-stripe-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}, RAIDZ1 {claim('hdd_wcache_off[layout_full=hdd-raidz1-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}, RAIDZ2 {claim('hdd_wcache_off[layout_full=hdd-raidz2-wcache-off]', SYNC, 'iops', 'iops', 'IOPS')}. The “HDD sync writes beat NVMe” observation is not explained by the write cache being on.</li>
 <li><b>Tuned dataset and a real file.</b> On production-candidate settings (recordsize=1M, lz4, primarycache=all) HDD RAIDZ1 sequentially read {claim('hdd_tuned[layout_full=hdd-raidz1-tuned]', SEQR1, 'bw_gbps', 'gbps', 'GB/s')} and RAIDZ2 {claim('hdd_tuned[layout_full=hdd-raidz2-tuned]', SEQR1, 'bw_gbps', 'gbps', 'GB/s')}. A 91.6 GB file, sha256-verified with the ARC emptied, wrote at {f('hdd_realfile[layout_full=hdd-raidz1-realfile].write_gbps', 'gbps', 'GB/s')} / {f('hdd_realfile[layout_full=hdd-raidz2-realfile].write_gbps', 'gbps', 'GB/s')} and read at {f('hdd_realfile[layout_full=hdd-raidz1-realfile].read_gbps', 'gbps', 'GB/s')} / {f('hdd_realfile[layout_full=hdd-raidz2-realfile].read_gbps', 'gbps', 'GB/s')} (RAIDZ1 / RAIDZ2). That copy has no Protocol B rails.</li>
 <li><b>RAIDZ2 over RAIDZ1 on the hard drives</b> is a judgement, not a measurement: HDD RAIDZ1 reads one stream faster ({claim(z1h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')}) and holds more, but resilver time on 28 TB drives has only been measured at partial fill ({f('hdd_extra.resilver.minutes', 'plain', 'minutes')} for {f('hdd_extra.allocated_tb', 'plain', 'TB')}), so the second parity drive stays.</li>
@@ -177,17 +177,13 @@ NAS_START, NAS_END = "<!-- nas-network:start -->", "<!-- nas-network:end -->"
 
 
 def nas_paragraph():
-    z2h = HM["raidz2"]
     return (
-        f"{NAS_START}<p><b>As a NAS.</b> One 10GbE link has a "
-        f"{f('hdd_tier.ten_gbe_line_rate_gbps', 'gbps', 'GB/s')} line rate, and measured iperf3 goodput reached "
-        f"{f('net_10gbe.headline.best_toward_n5_gbps', 'gbps', 'GB/s')} toward the N5 MAX. In the post-cache write state, RAIDZ1 sequential write "
-        f"({claim(RZ1C, SEQW, 'bw_gbps', 'gbps', 'GB/s')} cold, stage 1) is <i>below</i> that goodput, so sustained "
-        f"large ingest can still be drive-bound on this NM790 population. The hard-drive RAIDZ pools read a single "
-        f"stream below the measured link ({claim(z2h, SEQR1, 'bw_gbps', 'gbps', 'GB/s')} on RAIDZ2, section 10). "
-        f"The N5 MAX as sender failed the 8 Gbit/s floor twice, down to "
-        f"{f('net_10gbe.headline.worst_from_n5_gbit_s', 'gbps', 'Gbit/s')}. A single large file copied to the NVMe pool over NFS at "
-        f"{f('net_files.transfers.[id=NET-08&role=n5-receives].gbytes_per_s', 'gbps', 'GB/s')} (section 10). SMB was not tested.</p>{NAS_END}"
+        f"{NAS_START}<p><b>Network and file copies.</b> Baseline iperf3 reached "
+        f"{f('net_10gbe.headline.best_toward_n5_gbit_s', 'gbps', 'Gbit/s')} into the N5 MAX. "
+        f"In the NVMe file test, NFS read from the N5 at "
+        f"{f('net_files.transfers.[id=NET-08&role=n5-sends].gbytes_per_s', 'gbps', 'GB/s')} "
+        f"and wrote to it at {f('net_files.transfers.[id=NET-08&role=n5-receives].gbytes_per_s', 'gbps', 'GB/s')}. "
+        f"See section 10 for the storage conditions.</p>{NAS_END}"
     )
 
 
