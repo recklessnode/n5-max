@@ -8,6 +8,7 @@ results page uses, between the markers <!-- hdd-addendum:start --> and <!-- hdd-
 Usage: python3 scripts/site/report_hdd.py [--check]
   --check  fail if report/index.html differs from what this script would write (tests).
 """
+import hashlib
 import html
 import math
 import os
@@ -212,8 +213,12 @@ def brand_line():
 
 def footer():
     pg = DATA["page"]
+    with open(os.path.join(D.ROOT, "js", "hits.js"), "rb") as fh:
+        hits = hashlib.sha256(fh.read()).hexdigest()[:10]
+    # .site-bar is hidden in print: the PDF logs nothing, so it carries no notice.
     return (f'{FOOT_START}<footer>Generated {esc(pg["generated_utc"])} at Bitcoin block {f("page.block_height", "id")}.'
-            f'<br>© 2026 Reckless Systems</footer>{FOOT_END}')
+            '<span class="site-bar"><br>We log visits on our own server: time, IP address, browser and referring site. No cookies.</span>'
+            f'<br>© 2026 Reckless Systems</footer><script src="../js/hits.js?v={hits}" defer></script>{FOOT_END}')
 
 
 def swap(page, start, end, block, legacy):
