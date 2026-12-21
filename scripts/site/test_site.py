@@ -6,6 +6,7 @@ Proves that (a) every number and chart point on index.html is a lookup into data
 visitor set a chart value by hand (static scan + an in-browser audit in headless Chrome).
 """
 import functools
+import hashlib
 import html
 import http.server
 import json
@@ -221,6 +222,18 @@ class TestChartsAndExplorer(unittest.TestCase):
 FACES = ("Ubuntu", "Orbitron", "Intel One Mono")
 PAGES = ("index.html", "matrix/index.html", "telemetry-viz/index.html", "report/index.html")
 LICENCES = {"ubuntu": "LICENCE.txt", "orbitron": "OFL.txt", "intel-one-mono": "OFL.txt"}
+
+
+class AssetVersions(unittest.TestCase):
+    def test_local_assets_carry_their_content_hash(self):
+        """Browsers cache assets for ten minutes or more; a new page must never pair with an old stylesheet."""
+        page = read_index(os.path.join(ROOT, "index.html"))
+        urls = re.findall(r'(?:href|src)="((?:css|js|media/photos)/[^"]+)"', page)
+        self.assertGreaterEqual(len(urls), 6)
+        for url in urls:
+            rel, _, version = url.partition("?v=")
+            with open(os.path.join(ROOT, rel), "rb") as fh:
+                self.assertEqual(version, hashlib.sha256(fh.read()).hexdigest()[:10], url)
 
 
 def page_css(rel, page=None):
