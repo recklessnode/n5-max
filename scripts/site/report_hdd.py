@@ -217,7 +217,7 @@ def footer():
         hits = hashlib.sha256(fh.read()).hexdigest()[:10]
     # .site-bar is hidden in print: the PDF logs nothing, so it carries no notice.
     return (f'{FOOT_START}<footer>Generated {esc(pg["generated_utc"])} at Bitcoin block {f("page.block_height", "id")}.'
-            '<span class="site-bar"><br>We log visits on our own server: time, IP address, browser and referring site. No cookies.</span>'
+            '<span class="site-bar"><br>We log visits on our own server: time, IP address, browser, referring site and which shared link was used. No cookies.</span>'
             f'<br>© 2026 Reckless Systems</footer><script src="../js/hits.js?v={hits}" defer></script>{FOOT_END}')
 
 
