@@ -1035,7 +1035,7 @@ def page():
 {body}
   <footer class="foot"><div class="wrap">
     <p>Generated {esc(DATA['page']['generated_utc'])} at Bitcoin block {m('page.block_height', 'id')}</p>
-    <p>We log visits on our own server: time, IP address, browser and referring site. No cookies.</p>
+    <p>We log visits on our own server: time, IP address, browser, referring site and which shared link was used. No cookies.</p>
     <p>© 2026 Reckless Systems</p>
   </div></footer>
   <noscript><img src="https://stats.reckless.systems/hit.gif?page=/n5-max/" width="1" height="1" alt=""></noscript>
